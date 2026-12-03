@@ -1,0 +1,316 @@
+/* Mostly ink and white. The portrait carries the colour; pink from the shirt is the single accent. */
+:root {
+  --ink: #2A1D16;      /* dark roast */
+  --paper: #FFFBF6;    /* warm white, the light on that street */
+  --pink: #F2559C;     /* the shirt */
+  --muted: #76655A;    /* secondary text on light */
+  --muted-dark: #CDBFB4; /* secondary text on ink */
+  --fill: #F0E2D2;     /* icon and placeholder circles */
+  --ink-rgb: 42,29,22;
+
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "Helvetica Neue", Arial, sans-serif;
+  --gutter: clamp(1.5rem, 8vw, 7rem);
+  --measure: 36rem;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 1.125rem;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Fine paper grain over everything, so the warm white reads as a material rather than a screen colour */
+body::after {
+  content: ""; position: fixed; inset: 0; z-index: 50; pointer-events: none;
+  opacity: .5; mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35  0 0 0 0 .27  0 0 0 0 .2  0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+a { color: inherit; text-decoration-thickness: 2px; text-underline-offset: .22em; }
+a:hover { text-decoration-color: var(--pink); }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; border-radius: 2px; }
+
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: var(--gutter); top: 1rem; z-index: 10; background: var(--ink); color: var(--paper); padding: .5rem 1rem; }
+
+/* One family throughout: SF Pro on Apple devices, Inter elsewhere. Weight and tracking do the work. */
+h1, h2, h3, dt, .lede, .hi { font-family: var(--font); }
+
+/* Header */
+.top {
+  position: absolute; inset: 0 0 auto 0; z-index: 3;
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 1.75rem var(--gutter);
+}
+.mark { font-weight: 600; font-size: 1.125rem; text-decoration: none; letter-spacing: -0.01em; }
+.top nav { display: flex; gap: clamp(1rem, 2.5vw, 2rem); font-size: 1rem; font-weight: 500; }
+.top nav a { text-decoration: none; }
+.top nav a:hover { text-decoration: underline; text-decoration-color: var(--ink); }
+
+/* Hero: centred and quiet. A face, a soft "Sup.", one line about the work. */
+.hero {
+  background: var(--paper);
+  min-height: min(100svh, 52rem);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 8rem var(--gutter) 5rem;
+}
+.hero-copy { display: flex; flex-direction: column; align-items: center; }
+.hero h1 {
+  font-weight: 200;
+  font-size: clamp(4rem, 8vw, 7rem);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  margin: 2.25rem 0 1.25rem;
+}
+/* Letterpress: the ink stays, with a faint highlight under each stroke as if pressed into card */
+.hero h1 {
+  text-shadow:
+    0 1px 0 rgba(255,255,255,.9),
+    0 -1px 0 rgba(var(--ink-rgb),.08);
+}
+.hi {
+  font-weight: 400;
+  text-wrap: balance;
+  font-size: clamp(1.25rem, 2vw, 1.75rem);
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  max-width: 28ch;
+  margin: 0 0 2.25rem;
+}
+.hi-meta { color: var(--muted); margin: 0 0 2.25rem; }
+.intro-links { margin: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; }
+.intro-links a {
+  display: inline-block;
+  padding: .7rem 1.4rem;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 1rem;
+  text-decoration: none;
+  border: 2px solid var(--ink);
+  transition: background-color .15s, color .15s, border-color .15s;
+}
+.intro-links a:first-child { background: var(--ink); color: var(--paper); }
+.intro-links a:hover { background: var(--pink); border-color: var(--pink); color: var(--paper); }
+
+.hero-photo {
+  position: relative;
+  margin: 0;
+  width: clamp(11rem, 22vw, 17rem);
+}
+.photo-crop {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--ink);
+}
+.photo-crop img {
+  display: block;
+  width: 100%; height: 100%;
+  object-fit: cover;
+  transform: scale(1.06); /* hides the edge of the source circle */
+}
+
+/* Content blocks */
+/* Every section is one centred column, matching the hero. The section name sits above its content. */
+.block { padding: clamp(4.5rem, 8vw, 7rem) var(--gutter); }
+section.block > *, .contact-inner { width: min(100%, 42rem); max-width: none; margin-left: auto; margin-right: auto; }
+/* Section headings share the thin display voice of "Sup." and "Let's talk" */
+.block h2 {
+  font-weight: 200;
+  font-size: clamp(2.75rem, 6vw, 4.5rem);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  margin-top: 0;
+  margin-bottom: 2.5rem;
+}
+.off h2 { margin-bottom: 1rem; }
+/* In the works and Off hours are the same kind of module: centred heading, centred row of circles */
+.work h2, .off h2, .off-intro { text-align: center; }
+
+.prose { max-width: var(--measure); }
+.prose p { margin: 0 0 1.25em; }
+.prose p:last-child { margin-bottom: 0; }
+.lede span { display: block; }
+.lede {
+  font-weight: 600;
+  font-size: clamp(1.75rem, 3vw, 2.5rem);
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  margin: 0 0 1.25em;
+}
+.prose .lede { margin-bottom: 1em; }
+
+/* About on white: the lede gets the room */
+
+.about .prose p:not(.lede) { max-width: var(--measure); }
+
+/* Work: one circle per product, echoing the portrait. Up to three across; each opens its own page. */
+.orbs {
+  list-style: none; margin: 1rem 0 0; padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;  /* a row of one or two stays centred */
+  gap: 3rem 2rem;
+}
+.orbs > li { flex: 0 1 calc((100% - 4rem) / 3); }
+.orb-link { display: flex; flex-direction: column; align-items: center; text-align: center; text-decoration: none; }
+.orb {
+  display: grid; place-items: center;
+  width: 100%; max-width: 13rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  margin-bottom: 1.25rem;
+  transition: transform .25s cubic-bezier(.2,.7,.2,1), box-shadow .25s;
+}
+/* Depth: the live product is a glazed, raised disc; empty slots are pressed into the paper */
+.orb-japanese {
+  background: radial-gradient(circle at 34% 28%, #45362C 0%, #2A1D16 62%, #221712 100%);
+  color: #E9C27A;
+  box-shadow: 0 1px 2px rgba(var(--ink-rgb),.2), 0 14px 34px rgba(var(--ink-rgb),.22), inset 0 1px 0 rgba(255,255,255,.08);
+}
+.orb-japanese span { font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif; font-size: clamp(3rem, 6vw, 4.5rem); line-height: 1; }
+.orb-soon { background: var(--fill); color: var(--muted); box-shadow: inset 0 3px 10px rgba(var(--ink-rgb),.13), inset 0 -2px 0 rgba(255,255,255,.7); }
+.orb-soon span { font-size: 1rem; font-weight: 500; }
+a.orb-link:hover .orb { transform: scale(1.04); box-shadow: 0 14px 40px rgba(var(--ink-rgb),.18); }
+a.orb-link:focus-visible { outline: none; }
+a.orb-link:focus-visible .orb { outline: 2px solid var(--ink); outline-offset: 6px; }
+.orb-title { font-weight: 600; font-size: 1.0625rem; line-height: 1.3; letter-spacing: -0.01em; max-width: 15rem; text-wrap: balance; }
+a.orb-link:hover .orb-title { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; }
+.orb-sub { margin-top: .35rem; font-size: .9375rem; color: var(--muted); max-width: 15rem; }
+
+/* Project pages */
+.project-page .project-hero { padding-top: 9rem; padding-bottom: 2rem; }
+.project-hero .orb { width: 6rem; max-width: none; margin-bottom: 2rem; }
+.project-hero .orb span { font-size: 2.75rem; }
+.project-hero h1 {
+  font-weight: 600;
+  font-size: clamp(2.25rem, 5vw, 3.5rem);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  margin: 0 0 1.25rem;
+}
+.project-body { padding-top: 1rem; }
+.project-body h2 { color: var(--ink); font-size: 1.25rem; font-weight: 600; margin: 2.5rem 0 .75rem; }
+.product-status { margin: 0 0 .75rem; font-size: .9375rem; color: var(--pink); font-weight: 500; }
+.product-pitch { font-size: 1.25rem; line-height: 1.45; margin: 0; max-width: 34rem; }
+.product > p { color: var(--muted); max-width: var(--measure); margin: 0 0 1.25rem; }
+.product-shot { margin: 0 0 1rem; }
+.product-shot img {
+  display: block;
+  width: 100%; height: auto;
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(var(--ink-rgb),.08), 0 12px 40px rgba(var(--ink-rgb),.14);
+}
+.product-shot figcaption { margin-top: .75rem; font-size: .9375rem; color: var(--muted); }
+.project-back { margin-top: 3rem !important; }
+.contact-small { padding-top: 2.5rem; }
+
+/* Off hours on white */
+.off { border-top: 2px solid var(--ink); }
+.off-intro { margin-top: 0; margin-bottom: 2.5rem; font-size: 1.25rem; }
+/* Interests reuse the product circles: a small round mark, a short name, one line */
+.pursuits {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2.5rem 2rem;
+  margin: 0;
+}
+.pursuits > div { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.pursuit-icon {
+  display: grid; place-items: center;
+  width: 5.5rem; height: 5.5rem;
+  border-radius: 50%;
+  background: var(--fill);
+  color: var(--ink);
+  box-shadow: inset 0 2px 7px rgba(var(--ink-rgb),.12), inset 0 -2px 0 rgba(255,255,255,.7);
+  margin-bottom: 1.1rem;
+}
+.pursuit-icon svg { width: 3rem; height: 3rem; }
+.pursuit-icon .accent, .chat-icon .accent { stroke: var(--pink); }
+.chat-icon {
+  display: grid; place-items: center;
+  width: 5.5rem; height: 5.5rem;
+  border-radius: 50%;
+  background: rgba(255,255,255,.06);
+  box-shadow: inset 0 3px 8px rgba(0,0,0,.35), inset 0 -1px 0 rgba(255,255,255,.08);
+  color: var(--paper);
+  margin-bottom: 2rem;
+}
+.chat-icon svg { width: 3rem; height: 3rem; overflow: visible; }
+/* Steam: each wisp rises and fades, staggered so there's always one in the air */
+.steam path {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: steam 3.6s ease-out infinite;
+  opacity: 0;
+}
+.steam path:nth-child(2) { animation-delay: 1.2s; }
+.steam path:nth-child(3) { animation-delay: 2.4s; }
+@keyframes steam {
+  0%   { opacity: 0; transform: translateY(3px) scaleY(.7); }
+  25%  { opacity: 1; }
+  70%  { opacity: .6; }
+  100% { opacity: 0; transform: translateY(-5px) scaleY(1.15); }
+}
+.pursuits dt {
+  font-weight: 600;
+  font-size: 1.25rem;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  margin-bottom: .35rem;
+}
+.pursuits dd { margin: 0 auto; max-width: 16rem; text-wrap: balance; color: var(--muted); font-size: 1rem; }
+
+/* Contact on ink */
+.contact {
+  background: var(--ink);
+  color: var(--paper);
+  padding: clamp(5rem, 11vw, 8.5rem) var(--gutter) 2.5rem;
+}
+.contact h2 {
+  font-weight: 200;
+  font-size: clamp(3.5rem, 8vw, 7rem);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  margin: 0 0 1.5rem -0.03em;
+}
+.contact > p { margin: 0 0 2.5rem; max-width: var(--measure); font-size: 1.25rem; }
+.links { list-style: none; padding: 0; margin: 0 0 6rem; display: flex; flex-wrap: wrap; gap: 1rem 2.5rem; font-size: 1.25rem; font-weight: 600; }
+.fine { font-size: .875rem; margin: 0; padding-top: 1.5rem; border-top: 1px solid rgba(255,255,255,.2); color: var(--muted-dark); }
+.links a:hover { color: var(--pink); }
+
+/* Mobile */
+@media (max-width: 760px) {
+  .top nav a[href="#contact"] { display: none; }
+  .top nav { gap: .9rem; font-size: .9375rem; }
+  .top { flex-direction: column; align-items: flex-start; gap: .5rem; padding-top: 1.25rem; }
+  .top nav a[href="#off-hours"] { display: none; }
+  .hero { padding: 7.5rem 1.25rem 3rem; min-height: auto; }
+  .hero-photo { width: 11rem; }
+  .hero h1 { font-size: 4.25rem; margin-top: 1.75rem; }
+  .hi { font-size: 1.3rem; }
+  .hi-meta { font-size: 1rem; }
+  .pursuits { grid-template-columns: 1fr; gap: 2rem; }
+  .pursuits { gap: 3rem; }
+  .pursuits dd { max-width: 20rem; }
+  .orbs { gap: 2.5rem 1.25rem; }
+  .orbs > li { flex-basis: calc((100% - 1.25rem) / 2); }
+  .orb-title { font-size: 1rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .steam path { animation: none; opacity: 1; }
+}
