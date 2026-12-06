@@ -240,7 +240,6 @@ a.orb-link:hover .orb-title { text-decoration: underline; text-decoration-thickn
 .contact-small { padding-top: 2.5rem; }
 
 /* Off hours on white */
-.off { border-top: 2px solid var(--ink); }
 .off-intro { margin-top: 0; margin-bottom: 2.5rem; font-size: 1.25rem; }
 /* Interests reuse the product circles: a small round mark, a short name, one line */
 .pursuits {
