@@ -235,17 +235,20 @@ a.orb-link:hover .orb-title { text-decoration: underline; text-decoration-thickn
   margin: 0;
 }
 .pursuits > div { display: flex; flex-direction: column; align-items: center; text-align: center; }
+/* Off hours marks: same caramel, pressed-in language as the product marks, but
+   without circles, so circles stay reserved for products. Cut-outs use the page colour. */
 .pursuit-icon {
   display: grid; place-items: center;
-  width: 5.5rem; height: 5.5rem;
-  border-radius: 50%;
-  background: var(--fill);
-  color: var(--ink);
-  box-shadow: inset 0 2px 7px rgba(var(--ink-rgb),.12), inset 0 -2px 0 rgba(255,255,255,.7);
-  margin-bottom: 1.1rem;
+  height: 4.25rem;
+  color: #A28C7A;
+  margin-bottom: 1rem;
 }
-.pursuit-icon svg { width: 3rem; height: 3rem; }
-.pursuit-icon .accent, .chat-icon .accent { stroke: var(--pink); }
+.pursuit-icon svg { width: 4.25rem; height: 4.25rem;
+  filter: drop-shadow(0 -1px 0 rgba(var(--ink-rgb),.55)) drop-shadow(0 1px 0 rgba(255,255,255,.9)); }
+.pursuit-icon.pursuit-wide svg { width: 6.25rem; }
+.pursuit-icon .cut { stroke: var(--paper); }
+.pursuit-icon .cut-fill { fill: var(--paper); }
+.chat-icon .accent { stroke: var(--pink); }
 .chat-icon {
   display: grid; place-items: center;
   width: 5.5rem; height: 5.5rem;
