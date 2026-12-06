@@ -186,10 +186,7 @@ section.block > *, .contact-inner { width: min(100%, 42rem); max-width: none; ma
 .orb-soon span { font-size: 1rem; font-weight: 500; }
 /* A coming-soon product can show its mark instead of "Soon" */
 .orb-glyph .mark { font-family: "Noto Emoji", sans-serif; font-weight: 300; font-size: clamp(3.5rem, 7vw, 5.25rem); line-height: 1; color: var(--ink); }
-/* Two speaking heads facing each other: the right one is mirrored */
-.orb-glyph .talk { display: flex; font-size: clamp(2.5rem, 5vw, 3.75rem); gap: .1em; }
-.orb-glyph .talk > span { font-size: inherit; font-weight: inherit; display: block; }
-.orb-glyph .talk .face-left { transform: scaleX(-1); }
+.orb-glyph .people { width: 58%; height: auto; color: var(--ink); }
 .orb-glyph .clef { font-family: "Noto Music", "Apple Symbols", serif; font-size: clamp(4rem, 8vw, 6rem); font-weight: 400; line-height: 1; color: var(--ink); transform: translateY(4%); }
 a.orb-link:hover .orb { transform: scale(1.04); box-shadow: 0 14px 40px rgba(var(--ink-rgb),.18); }
 a.orb-link:focus-visible { outline: none; }
