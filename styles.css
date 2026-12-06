@@ -186,10 +186,9 @@ section.block > *, .contact-inner { width: min(100%, 42rem); max-width: none; ma
   color: #A28C7A;   /* a darker tone of the circle itself, as if the paper were pressed down */
   text-shadow: 0 -1px 0 rgba(var(--ink-rgb),.55), 0 1px 0 rgba(255,255,255,.9);
 }
-.orb-glyph .people { filter: drop-shadow(0 -1px 0 rgba(var(--ink-rgb),.55)) drop-shadow(0 1px 0 rgba(255,255,255,.9)); }
 /* A coming-soon product can show its mark instead of "Soon" */
-.orb-glyph .mark { font-family: "Noto Emoji", sans-serif; font-weight: 500; font-size: clamp(4.5rem, 9vw, 7rem); line-height: 1; }
-.orb-glyph .people { width: 62%; height: auto; }
+/* Every mark is a single solid glyph from type, so they share the clef's thick-and-thin elegance */
+.orb-glyph .nib { font-family: "Noto Sans Symbols 2", "Zapf Dingbats", serif; font-size: clamp(3.25rem, 6.5vw, 4.75rem); line-height: 1; transform: none; }
 .orb-glyph .clef { font-family: "Noto Music", "Apple Symbols", serif; font-size: clamp(3rem, 6vw, 4.5rem); font-weight: 400; line-height: 1; transform: translateY(.24em); }  /* the clef's ink sits high in its box */
 a.orb-link:hover .orb { transform: scale(1.04); box-shadow: 0 14px 40px rgba(var(--ink-rgb),.18); }
 a.orb-link:focus-visible { outline: none; }
@@ -327,3 +326,28 @@ a.orb-link:hover .orb-title { text-decoration: underline; text-decoration-thickn
   html { scroll-behavior: auto; }
   .steam path { animation: none; opacity: 1; }
 }
+
+/* Heart with a ring around it, like a planet. The back half of the ring sits behind
+   the heart; the front half crosses over it with a thin gap cut in the fill colour. */
+.orb-glyph .heart { position: relative; isolation: isolate; font-size: clamp(4rem, 8vw, 5.75rem); }
+.orb-glyph .heart::before,
+.orb-glyph .heart::after {
+  content: ""; position: absolute; left: 50%; top: 46%;
+  width: 1.3em; height: .36em; margin: -.18em 0 0 -.65em;
+  border: .045em solid currentColor; border-radius: 50%;
+  transform: rotate(-16deg);
+  box-shadow: 0 1px 0 rgba(255,255,255,.9), inset 0 -1px 0 rgba(var(--ink-rgb),.4);
+}
+.orb-glyph .heart::before { z-index: -1; }
+.orb-glyph .heart::after {
+  clip-path: inset(50% -10% -10% -10%);
+  box-shadow: 0 0 0 .035em var(--fill), inset 0 0 0 .035em var(--fill);
+}
+
+/* Briefcase: a solid silhouette with the seam and clasp cut out in the fill colour,
+   debossed with the same light/dark edges as the type marks. */
+.orb-glyph .case { width: clamp(4.25rem, 9vw, 6.25rem); height: auto; overflow: visible;
+  filter: drop-shadow(0 -1px 0 rgba(var(--ink-rgb),.55)) drop-shadow(0 1px 0 rgba(255,255,255,.9)); }
+.orb-glyph .case .gap { stroke: var(--fill); }
+.orb-glyph .gap-fill { fill: var(--fill); }
+.orb-glyph .boombox { width: clamp(5.75rem, 12vw, 8.5rem); transform: translateX(.35rem); }
