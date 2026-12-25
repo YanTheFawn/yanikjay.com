@@ -1,0 +1,15 @@
+{
+  "name": "Kanji",
+  "short_name": "Kanji",
+  "description": "Learn to read and write your first 111 kanji.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e9f0ea",
+  "theme_color": "#e9f0ea",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
