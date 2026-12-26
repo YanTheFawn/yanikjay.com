@@ -13,6 +13,10 @@ const MAX_PER_DAY = 20;
 // A card due this soon is shown now when nothing else is left, so a session can finish.
 const AHEAD = 20 * 60 * 1000;
 const KNOWN_DAYS = 21;
+// A kanji that should last this long starts its sentence card. For the old order, sentences after every kanji, use Infinity.
+const SENTENCE_DAYS = 7;
+// How long a kanji should last before its second and third word appear, so its readings arrive one at a time.
+const WORD_DAYS = [0, 4, 12];
 const scheduler = fsrs();
 
 export const emptyProgress = () => ({version: 1, cards: {}, parts: [], stories: {}, perDay: PER_DAY, sound: true, flower: false});
@@ -43,33 +47,50 @@ export const isMet = (progress, kanji) => Boolean(progress.cards[`w:${kanji}`]);
 /** When the first of a learned kanji's two cards comes back. */
 export const nextReview = (progress, kanji) => new Date(Math.min(...['w', 'r'].map((kind) => progress.cards[`${kind}:${kanji}`]).filter(Boolean).map(({card}) => Date.parse(card.due))));
 
+/** Days until the weaker of a kanji's two cards would be forgotten; 0 before it is learned. */
+const lasts = (progress, kanji) => Math.min(...['w', 'r'].map((kind) => progress.cards[`${kind}:${kanji}`]?.card.stability ?? 0));
+
+/** How many of a kanji's words to show. The first is there from the start. */
+export const wordsOpen = (progress, kanji) => WORD_DAYS.filter((days) => days === 0 || lasts(progress, kanji) >= days).length;
+
+/** Look-alikes of a kanji, once both of the pair are solid enough to compare. */
+export const mixUps = (progress, kanji, pairs) => (lasts(progress, kanji) < SENTENCE_DAYS ? [] : pairs.filter((pair) => pair.includes(kanji)).map((pair) => pair.replace(kanji, '')).filter((other) => lasts(progress, other) >= SENTENCE_DAYS));
+
 /** new, learning or known, for the practice sheet. */
 export function strength(progress, kanji) {
   if (!isMet(progress, kanji)) return 'new';
-  const days = ['w', 'r'].map((kind) => progress.cards[`${kind}:${kanji}`]?.card.stability ?? 0);
-  return Math.min(...days) >= KNOWN_DAYS ? 'known' : 'learning';
+  return lasts(progress, kanji) >= KNOWN_DAYS ? 'known' : 'learning';
 }
 
 const sameDay = (a, b) => a.toDateString() === b.toDateString();
 
-/** How many new kanji or sentences were started today. */
-export function startedToday(progress, now) {
-  return Object.entries(progress.cards).filter(([id, {log}]) => !id.startsWith('r:') && log[0] && sameDay(new Date(log[0].at), now)).length;
+/** How many new kanji ('w') or sentences ('s') were started today. */
+export function startedToday(progress, now, kind = 'w') {
+  return Object.entries(progress.cards).filter(([id, {log}]) => id.startsWith(`${kind}:`) && log[0] && sameDay(new Date(log[0].at), now)).length;
 }
 
-/** The next kanji or sentence never seen. Sentences wait until every kanji has been met. */
-export function nextNew(kanji, progress) {
-  const lesson = kanji.find((id) => !isMet(progress, id));
-  if (lesson) return {type: 'lesson', kanji: lesson};
-  const sentence = kanji.find((id) => !progress.cards[`s:${id}`]);
-  return sentence ? {type: 'card', kind: 's', kanji: sentence} : undefined;
+/** Kanji whose sentence card can start: known well, or every kanji has been met. */
+function readySentences(kanji, progress) {
+  const all = kanji.every((id) => isMet(progress, id));
+  return kanji.filter((id) => !progress.cards[`s:${id}`] && isMet(progress, id) && (all || lasts(progress, id) >= SENTENCE_DAYS));
+}
+const nextLesson = (kanji, progress) => { const id = kanji.find((one) => !isMet(progress, one)); return id && {type: 'lesson', kanji: id}; };
+const nextSentence = (kanji, progress) => { const [id] = readySentences(kanji, progress); return id && {type: 'card', kind: 's', kanji: id}; };
+
+/** The next kanji never seen, or the next sentence when there is none. */
+export const nextNew = (kanji, progress) => nextLesson(kanji, progress) ?? nextSentence(kanji, progress);
+
+/** Today's next new card. Sentences come before new kanji, and each has its own daily limit. */
+function nextFresh(kanji, progress, now) {
+  return (startedToday(progress, now, 's') < progress.perDay && nextSentence(kanji, progress))
+    || (startedToday(progress, now) < progress.perDay && nextLesson(kanji, progress)) || undefined;
 }
 
 const dueTime = ([, {card}]) => Date.parse(card.due);
 const asTask = ([id]) => ({type: 'card', kind: id[0], kanji: id.slice(2)});
 
 /**
- * What to do now: reviews first, then today's new kanji, then cards that are nearly due.
+ * What to do now: reviews first, then today's new sentences and kanji, then cards that are nearly due.
  * @param {string[]} kanji The deck in learning order.
  * @param {Progress} progress
  * @param {Date} now
@@ -80,7 +101,7 @@ export function nextTask(kanji, progress, now, last) {
   const cards = Object.entries(progress.cards).filter(([id]) => inDeck.has(id.slice(2))).sort((a, b) => dueTime(a) - dueTime(b));
   const pick = (list) => list.find(([id]) => id.slice(2) !== last) ?? list[0];
   const due = cards.filter((entry) => dueTime(entry) <= now);
-  const fresh = startedToday(progress, now) < progress.perDay ? nextNew(kanji, progress) : undefined;
+  const fresh = nextFresh(kanji, progress, now);
   const lastOnly = due.length > 0 && due.every(([id]) => id.slice(2) === last);
   if (due.length && !(lastOnly && fresh)) return asTask(pick(due));
   if (fresh) return fresh;
@@ -94,9 +115,8 @@ export function today(kanji, progress, now) {
   const inDeck = new Set(kanji);
   const due = Object.entries(progress.cards).filter((entry) => inDeck.has(entry[0].slice(2)) && dueTime(entry) <= now.getTime() + AHEAD).length;
   const met = kanji.filter((id) => isMet(progress, id)).length;
-  const left = Math.max(0, progress.perDay - startedToday(progress, now));
-  const unseen = met < kanji.length ? kanji.length - met : kanji.filter((id) => !progress.cards[`s:${id}`]).length;
-  return {due, met, fresh: Math.min(left, unseen), sentences: met === kanji.length};
+  const room = (kind, waiting) => Math.min(waiting, Math.max(0, progress.perDay - startedToday(progress, now, kind)));
+  return {due, met, fresh: room('w', kanji.length - met), sentences: room('s', readySentences(kanji, progress).length)};
 }
 
 const finite = (value) => typeof value === 'number' && Number.isFinite(value);

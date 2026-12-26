@@ -1,9 +1,9 @@
 // Keeps the whole app on the device so it opens without a connection.
 // Change VERSION with every release; the new copy takes over the next time the app opens.
-const VERSION = 'kanji-4';
+const VERSION = 'kanji-6';
 const FILES = [
   './', 'style.css', 'manifest.webmanifest',
-  'app.mjs', 'deck.mjs', 'sound.mjs', 'stage.mjs', 'strokes.mjs',
+  'app.mjs', 'deck.mjs', 'sound.mjs', 'stage.mjs', 'story.mjs', 'strokes.mjs',
   'data/audio.mjs', 'data/kanji.mjs', 'data/strokes-data.mjs', 'vendor/ts-fsrs.mjs',
   'fonts/instrument-sans.woff2', 'fonts/instrument-serif.woff2', 'fonts/klee-one.woff2',
   'icon-180.png', 'icon-192.png', 'icon-512.png',

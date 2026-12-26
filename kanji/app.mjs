@@ -1,8 +1,9 @@
-import {KANJI, PARTS} from './data/kanji.mjs';
+import {KANJI, LOOKALIKES, PARTS} from './data/kanji.mjs';
 import {STROKES} from './data/strokes-data.mjs';
-import {emptyProgress, finishLesson, isMet, nextNew, nextReview, nextTask, readProgress, review, sentencePieces, STORAGE_KEY, strength, today, waits, waitText} from './deck.mjs';
+import {emptyProgress, finishLesson, isMet, mixUps, nextNew, nextReview, nextTask, readProgress, review, sentencePieces, STORAGE_KEY, strength, today, waits, waitText, wordsOpen} from './deck.mjs';
 import {hush, keepVoice, sounds, speak} from './sound.mjs';
 import {createStage} from './stage.mjs';
+import {namesLeftOut} from './story.mjs';
 import {describeDrawing, pathPoints, resample} from './strokes.mjs';
 
 const app = document.getElementById('app');
@@ -36,7 +37,7 @@ function h(tag, ...rest) {
   const node = document.createElement(name);
   if (classes.length) node.className = classes.join(' ');
   if (name === 'button') node.type = 'button';
-  for (const item of rest.flat()) {
+  for (const item of rest.flat(Infinity)) {
     if (item === null || item === undefined || item === false) continue;
     if (typeof item === 'object' && !(item instanceof Node)) {
       for (const [key, value] of Object.entries(item)) {
@@ -48,7 +49,7 @@ function h(tag, ...rest) {
   }
   return node;
 }
-const fill = (node, ...children) => { node.textContent = ''; node.append(...children.flat().filter(Boolean)); return node; };
+const fill = (node, ...children) => { node.textContent = ''; node.append(...children.flat(Infinity).filter(Boolean)); return node; };
 const say = (text) => { document.getElementById('say').textContent = text; };
 
 let stage = null; // The square on screen, stopped when the screen changes.
@@ -62,7 +63,7 @@ function screen(name, children, shortcuts = {}) {
 }
 function newStage(label) {
   stage?.stop();
-  stage = createStage();
+  stage = createStage((speed) => sound('marker', speed));
   stage.root.setAttribute('role', 'img');
   stage.root.setAttribute('aria-label', label);
   return stage;
@@ -123,7 +124,12 @@ const storyOf = (kanji) => progress.stories[kanji.id] ?? kanji.story;
 
 function storyBlock(kanji) {
   const box = h('div.story-box');
-  const read = () => fill(box, storyText(storyOf(kanji)), kanji.note && h('p.note', kanji.note), h('p.quiet-links',
+  // A reminder, never a block: a story in other words than the app's makes its parts harder to recognise later.
+  const leftOut = () => {
+    const names = progress.stories[kanji.id] ? namesLeftOut(kanji, progress.stories[kanji.id], PARTS, KANJI) : [];
+    return names.length > 0 && h('p.note', 'Your story is saved. Other stories call ', names.length > 1 ? 'these parts ' : 'this part ', names.flatMap((name, i) => [i ? ' and ' : '', h('b', name)]), ', so using the same words will help later.');
+  };
+  const read = () => fill(box, storyText(storyOf(kanji)), leftOut(), kanji.note && h('p.note', kanji.note), h('p.quiet-links',
     h('button.link', {onclick: edit}, 'Edit story')));
   const edit = () => {
     const field = h('textarea', {rows: 5, 'aria-label': `Your story for ${kanji.meaning}`});
@@ -141,8 +147,19 @@ function storyBlock(kanji) {
   read();
   return box;
 }
-const wordList = (kanji) => h('table.words', h('tbody', kanji.words.map(({word, reading, gloss}) => h('tr', h('th', {scope: 'row', lang: 'ja'}, word), h('td', {lang: 'ja'}, reading), h('td', gloss), h('td', listen(wordKey({word, reading}), reading))))));
+/** The words open so far. The rest arrive one at a time, so a new reading never comes with two others. */
+const wordList = (kanji) => {
+  const open = kanji.words.slice(0, wordsOpen(progress, kanji.id)), later = kanji.words.length - open.length;
+  return [h('table.words', h('tbody', open.map(wordRow))),
+    later > 0 && h('p.quiet.later', isMet(progress, kanji.id) ? `${later} more ${later === 1 ? 'word' : 'words'} to come as this one sticks.` : `Starts with one word. ${later} more come later.`)];
+};
+const wordRow = ({word, reading, gloss}) => h('tr', h('th', {scope: 'row', lang: 'ja'}, word), h('td', {lang: 'ja'}, reading), h('td', gloss), h('td', listen(wordKey({word, reading}), reading)));
 const spokenSentence = (kanji) => h('div.spoken', sentence(kanji), listen(kanji.sentence, 'the sentence'));
+/** Look-alikes side by side, once both are known well enough to compare. */
+const compare = (kanji) => {
+  const others = mixUps(progress, kanji.id, LOOKALIKES);
+  return others.length > 0 && h('section.mixups', h('h2', 'Easy to mix up'), h('div.pair', [kanji.id, ...others].map((id) => h('span', h('b', {lang: 'ja'}, id), byId.get(id).meaning.split(', ')[0]))));
+};
 const example = (kanji) => h('div.example', spokenSentence(kanji), h('p', kanji.english));
 
 const top = (label, onBack, detail) => h('header.top', h('button.link', {onclick: onBack}, label), h('span.count', detail ?? ''), soundSwitch());
@@ -156,7 +173,7 @@ function home() {
   stage = null;
   const now = new Date(), {due, met, fresh, sentences} = today(ids, progress, now), task = nextTask(ids, progress, now);
   const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-  const plan = [due && count(due, 'review', 'reviews'), fresh && count(fresh, sentences ? 'new sentence' : 'new kanji', sentences ? 'new sentences' : 'new kanji')].filter(Boolean).join(' and ');
+  const plan = [due && count(due, 'review', 'reviews'), sentences && count(sentences, 'new sentence', 'new sentences'), fresh && `${fresh} new kanji`].filter(Boolean).join(', ').replace(/, (?=[^,]*$)/, ' and ');
   const start = () => { keepData(); study(); };
   const done = task.type === 'done', upNext = nextNew(ids, progress);
   const more = () => { keepData(); begin(upNext); };
@@ -174,12 +191,12 @@ function home() {
       h('div', h('h1', 'Kanji'),
         h('p.plan', !done ? `Today: ${plan}.` : task.next ? `Done for today, nice work. Your next review is in ${waitText(task.next - now)}.` : 'Nothing is planned for today.')),
       done ? upNext && h('button', {onclick: more}, upNext.type === 'lesson' ? 'Learn one more' : 'Try one more sentence')
-        : h('button.main', {onclick: start}, !met ? 'Learn your first kanji' : due ? 'Start reviews' : sentences ? 'Start sentences' : 'Learn the next kanji')),
+        : h('button.main', {onclick: start}, !met ? 'Learn your first kanji' : due ? 'Start reviews' : sentences ? 'Write a sentence' : 'Learn the next kanji')),
     !saving && h('p.warning', 'This browser is not letting the app save, so progress will be lost when you close it. Leave private browsing to fix this.'),
     met ? h('details.how-box', h('summary', 'How it works'), steps) : steps,
     h('section.sheet-box', h('h2', `${met} of ${ids.length} learned`),
       h('div.sheet', ids.map(tile)),
-      h('p.quiet', sentences ? 'You have learned them all, so sentences are part of each day now.' : 'Once you have learned them all, you will write each one again inside a sentence.')),
+      h('p.quiet', 'Once a kanji should last a week, you also write it inside a sentence.')),
     settings(),
   ], done ? {} : {' ': start, Enter: start});
 }
@@ -256,7 +273,7 @@ function browse(id) {
   screen('page', [
     top('All kanji', back, status),
     desk(square, [hint, h('div.tools', h('button', {onclick: play}, 'Watch'), h('button', {onclick: trace}, 'Trace')), invite],
-      h('div.side', h('h1', kanji.meaning), storyBlock(kanji), wordList(kanji), example(kanji),
+      h('div.side', h('h1', kanji.meaning), storyBlock(kanji), wordList(kanji), example(kanji), compare(kanji),
         h('p.quiet-links.pager', at > 0 && h('button.link', {onclick: () => go(-1)}, 'Previous'), at < ids.length - 1 && h('button.link', {onclick: () => go(1)}, 'Next')))),
   ], {Escape: back, ArrowLeft: () => go(-1), ArrowRight: () => go(1), r: play});
   play();
@@ -277,8 +294,8 @@ function begin(task) {
 }
 const leave = () => { last = undefined; home(); };
 function leftText() {
-  const {due, fresh} = today(ids, progress, new Date());
-  return [due && `${due} to review`, fresh && `${fresh} new`].filter(Boolean).join(', ');
+  const {due, fresh, sentences} = today(ids, progress, new Date());
+  return [due && `${due} to review`, sentences && `${sentences} ${sentences === 1 ? 'sentence' : 'sentences'}`, fresh && `${fresh} new`].filter(Boolean).join(', ');
 }
 
 /** What to say, and play, after each stroke of a guided drawing. */
@@ -301,12 +318,15 @@ function reward(square, line, text) {
   return square.praise();
 }
 
+/** A part is learned under its name, so one that is renamed is taught again. */
+const partKey = (part) => `${part} ${PARTS[part].name}`;
+
 /** Watch, then trace, then draw from memory. New parts come first, watched and traced. */
 async function lesson(kanji) {
-  const newParts = kanji.parts.filter((part) => PARTS[part] && !progress.parts.includes(part));
+  const newParts = kanji.parts.filter((part) => PARTS[part] && !progress.parts.includes(partKey(part)));
   for (const part of newParts) {
     if (!(await partLesson(part, kanji))) return;
-    save({...progress, parts: [...new Set([...progress.parts, part])]});
+    save({...progress, parts: [...new Set([...progress.parts, partKey(part)])]});
   }
   const strokes = model(kanji.id), square = newStage(`Stroke order of ${kanji.id}`);
   const steps = ['Watch', 'Trace', 'From memory'].map((name) => h('li', name));
@@ -479,7 +499,7 @@ function card(kind, kanji) {
     fill(tools, node, h('p.swipe-hint', 'Or swipe the card: right if you got it, left if you forgot.'));
     side.parentNode.classList.remove('asking');
     swipeable(side.parentNode, (knew) => rate(knew ? GOT_IT : FORGOT));
-    fill(side, [kind === 's' && spokenSentence(kanji), kind === 's' && h('p.english', kanji.english), h('h1', kanji.meaning), storyBlock(kanji), wordList(kanji), kind !== 's' && example(kanji),
+    fill(side, [kind === 's' && spokenSentence(kanji), kind === 's' && h('p.english', kanji.english), h('h1', kanji.meaning), storyBlock(kanji), wordList(kanji), kind !== 's' && example(kanji), compare(kanji),
       h('p.quiet-links', h('button.link', {onclick: replay}, 'Play the strokes again'))]);
     square.root.setAttribute('aria-label', `Stroke order of ${kanji.id}`);
     keys = {Escape: leave, r: replay, ...gradeKeys};

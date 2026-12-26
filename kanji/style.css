@@ -184,3 +184,8 @@ main { overflow-x: clip; }
   .tile { font-size: 36px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.later { margin-top: 10px; }
+.mixups { margin-top: 28px; }
+.pair { display: flex; }
+.pair span { flex: 1; padding: 12px 0; border-top: 1px solid var(--rule); color: var(--soft); font-size: 15px; }
+.pair b { display: block; color: var(--ink); font-size: 52px; font-weight: 400; line-height: 1.2; }

@@ -25,7 +25,11 @@ const flower = (() => {
   return resample(points, 420);
 })();
 
-export function createStage() {
+// How far a quick tip travels in a millisecond, in the units of the 109-wide square.
+const QUICK = 0.2;
+
+/** `onRub` hears how fast the tip is moving while a stroke is painted, from 0 to about 1. */
+export function createStage(onRub = () => {}) {
   const root = svg('svg', {viewBox: '0 0 109 109', class: 'stage'});
   const guides = svg('g', {class: 'guides', 'aria-hidden': 'true'}, root);
   svg('path', {d: 'M54.5 3V106M3 54.5H106'}, guides);
@@ -84,8 +88,13 @@ export function createStage() {
       if (mark && !(await pause(200 / speed, alive))) return false;
       const path = svg('path', {}, layers[layer]), arrow = arrowHead();
       layers.cue.append(arrow);
+      const length = lineLength(points);
+      let was = 0, then = performance.now();
       const finished = await animate(strokeTime(points) / speed, (t) => {
-        const k = ease(t);
+        const k = ease(t), now = performance.now();
+        if (now > then && !calm()) onRub((k - was) * length / (now - then) / QUICK);
+        was = k;
+        then = now;
         path.setAttribute('d', brush(upTo(points, k), WIDTH, k));
         place(arrow, points, k);
       }, alive);

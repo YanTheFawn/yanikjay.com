@@ -10,7 +10,8 @@ function wake() {
   context ??= new Context();
   if (context.state !== 'running') context.resume().catch(() => {});
 }
-for (const kind of ['pointerdown', 'keydown']) addEventListener(kind, wake, {capture: true, passive: true});
+// An iPhone counts the end of a tap, not its start.
+for (const kind of ['pointerdown', 'pointerup', 'click', 'keydown']) addEventListener(kind, wake, {capture: true, passive: true});
 
 /** One plucked note, like a string on a small koto. */
 function pluck(frequency, delay = 0, volume = 0.16, length = 0.7) {
@@ -37,7 +38,44 @@ const SCALE = [293.66, 329.63, 392, 440, 493.88];
 const note = (step) => SCALE[step % 5] * 2 ** Math.floor(step / 5);
 const climb = (step) => note(step < 11 ? step : 6 + (step - 6) % 5);
 
+// A felt marker on paper: filtered noise that gets louder and brighter as the tip moves faster.
+let marker;
+function makeMarker() {
+  const rate = context.sampleRate, noise = context.createBuffer(1, rate * 2, rate), data = noise.getChannelData(0);
+  // The grain of the paper: the noise swells and fades many times a second.
+  let grain = 1, goal = 1;
+  for (let i = 0; i < data.length; i++) {
+    if (i % 380 === 0) goal = 0.45 + Math.random() * 0.55;
+    grain += (goal - grain) * 0.006;
+    data[i] = (Math.random() * 2 - 1) * grain;
+  }
+  const source = context.createBufferSource(), tone = context.createBiquadFilter(), level = context.createGain();
+  source.buffer = noise;
+  source.loop = true;
+  tone.type = 'bandpass';
+  tone.frequency.value = 1800;
+  tone.Q.value = 0.9;
+  level.gain.value = 0;
+  source.connect(tone);
+  tone.connect(level);
+  level.connect(context.destination);
+  source.start();
+  return {tone, level};
+}
+/** Called on every frame of a painted stroke. `speed` is 0 for a still tip and about 1 for a quick one. */
+function rub(speed) {
+  if (context?.state !== 'running') return;
+  marker ??= makeMarker();
+  const now = context.currentTime, amount = Math.min(1, speed);
+  marker.tone.frequency.setTargetAtTime(1500 + 1700 * amount, now, 0.03);
+  marker.level.gain.cancelScheduledValues(now);
+  marker.level.gain.setTargetAtTime(0.2 * Math.sqrt(amount), now, 0.02);
+  // It falls silent by itself if the next frame never comes.
+  marker.level.gain.setTargetAtTime(0, now + 0.07, 0.025);
+}
+
 export const sounds = {
+  marker: rub,
   stroke: (step) => pluck(climb(step)),
   // Two soft, low notes. A nudge, not a buzzer.
   nudge: () => { pluck(196, 0, 0.12, 0.35); pluck(174.61, 0.11, 0.1, 0.45); },
