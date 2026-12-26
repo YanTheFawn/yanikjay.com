@@ -3,23 +3,43 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
 <title>Kanji</title>
-<meta name="description" content="Learn to read and write your first 111 kanji.">
 <meta name="theme-color" content="#e9f0ea" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#17322b" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Kanji">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css">
+<style>
+:root { color-scheme: light dark; --ground: #e9f0ea; --ink: #1d2b33; --soft: #51645f; --rule: #a9cbb6; --paper: #fbfdfa; }
+@media (prefers-color-scheme: dark) { :root { --ground: #17322b; --ink: #f2f5ee; --soft: #b3c6bc; --rule: #3f6457; --paper: #1e3d35; } }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 17px/1.5 -apple-system, "Helvetica Neue", sans-serif; }
+main { max-width: 340px; margin: 0 auto; padding: calc(18vh + env(safe-area-inset-top)) 20px 40px; }
+h1 { font: 400 44px/1.05 Georgia, serif; margin: 0 0 22px; }
+label { display: block; margin-bottom: 6px; }
+input, button { box-sizing: border-box; width: 100%; min-height: 48px; font: inherit; border-radius: 6px; border: 1px solid var(--rule); padding: 8px 14px; }
+input { background: var(--paper); color: var(--ink); }
+button { margin-top: 12px; background: var(--ink); color: var(--ground); border-color: var(--ink); font-weight: 600; cursor: pointer; }
+button:disabled { opacity: .5; }
+p { color: var(--soft); min-height: 1.5em; margin: 12px 0 0; }
+.unseen { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
 </head>
 <body>
-<main id="app"></main>
-<p id="say" class="unseen" role="status"></p>
+<main>
+<h1>Kanji</h1>
+<form id="form" hidden>
+<input class="unseen" type="text" name="username" autocomplete="username" value="kanji" tabindex="-1" aria-hidden="true" readonly>
+<label for="password">Password</label>
+<input id="password" type="password" name="password" autocomplete="current-password" required>
+<button id="open">Open</button>
+</form>
+<p id="status" role="status">Opening…</p>
 <noscript>This app needs JavaScript.</noscript>
-<script type="module" src="app.mjs"></script>
+</main>
+<script type="module" src="gate.mjs"></script>
 </body>
 </html>
