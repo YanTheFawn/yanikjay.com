@@ -1,6 +1,7 @@
 import {KANJI, PARTS} from './data/kanji.mjs';
 import {STROKES} from './data/strokes-data.mjs';
-import {emptyProgress, finishLesson, isMet, nextTask, readProgress, review, sentencePieces, STORAGE_KEY, strength, today, waits, waitText} from './deck.mjs';
+import {emptyProgress, finishLesson, isMet, nextNew, nextReview, nextTask, readProgress, review, sentencePieces, STORAGE_KEY, strength, today, waits, waitText} from './deck.mjs';
+import {hush, keepVoice, sounds, speak} from './sound.mjs';
 import {createStage} from './stage.mjs';
 import {describeDrawing, pathPoints, resample} from './strokes.mjs';
 
@@ -53,6 +54,7 @@ const say = (text) => { document.getElementById('say').textContent = text; };
 let stage = null; // The square on screen, stopped when the screen changes.
 let keys = {}; // This screen's shortcuts.
 function screen(name, children, shortcuts = {}) {
+  hush();
   keys = shortcuts;
   app.className = name;
   fill(app, children);
@@ -77,13 +79,44 @@ addEventListener('keydown', (event) => {
 const jp = (text, tag = 'span') => h(tag, {lang: 'ja'}, text);
 const ruby = (text, reading) => h('ruby', {lang: 'ja'}, text, h('rt', reading));
 
-/** A sentence with small kana over its kanji. `hide` shows that kanji as kana, waiting to be written. */
+/** A sentence with small kana over its kanji and a line under the whole word being taught.
+ * `hide` shows the kanji as kana, waiting to be written. */
 function sentence(kanji, hide) {
-  return h('p.sentence', {lang: 'ja'}, sentencePieces(kanji.sentence).map(({text, reading}) => {
-    if (text === kanji.id) return h(hide ? 'mark.blank' : 'mark', hide ? reading : ruby(text, reading));
-    return reading ? ruby(text, reading) : text;
-  }));
+  const word = h('span.word'), line = h('p.sentence', {lang: 'ja'});
+  for (const piece of sentencePieces(kanji.sentence)) {
+    const {text, reading} = piece;
+    if (piece.word && !word.parentNode) line.append(word);
+    (piece.word ? word : line).append(text === kanji.id && hide ? h('mark', reading) : reading ? ruby(text, reading) : text);
+  }
+  return line;
 }
+
+const SPEAKER = 'M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z';
+/** Icons in the style guide's outline family. */
+function icon(...paths) {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  node.setAttribute('viewBox', '0 0 24 24');
+  node.setAttribute('class', 'icon');
+  node.setAttribute('aria-hidden', 'true');
+  for (const d of paths) { const path = document.createElementNS(node.namespaceURI, 'path'); path.setAttribute('d', d); node.append(path); }
+  return node;
+}
+/** A button that says a word or sentence. It works even when the app's own sounds are off. */
+const listen = (key, label) => h('button.listen', {'aria-label': `Hear ${label}`, onclick: async () => {
+  if (!(await speak(key))) say('The recording did not play. Check your connection and try again.');
+}}, icon(SPEAKER, 'M15.5 9a4.2 4.2 0 0 1 0 6', 'M18 6.5a7.8 7.8 0 0 1 0 11'));
+function soundSwitch() {
+  const button = h('button.listen', {onclick: () => { save({...progress, sound: !progress.sound}); draw(); if (progress.sound) sounds.stroke(3); else hush(); }});
+  const draw = () => {
+    button.setAttribute('aria-label', progress.sound ? 'Turn sounds off' : 'Turn sounds on');
+    fill(button, progress.sound ? icon(SPEAKER, 'M15.5 9a4.2 4.2 0 0 1 0 6', 'M18 6.5a7.8 7.8 0 0 1 0 11') : icon(SPEAKER, 'M16 9.5l5 5', 'M21 9.5l-5 5'), h('span', progress.sound ? 'Sound on' : 'Sound off'));
+  };
+  draw();
+  return button;
+}
+const sound = (name, ...rest) => { if (progress.sound) sounds[name](...rest); };
+const wordKey = ({word, reading}) => `${word}|${reading}`;
+
 /** A story with the names of its parts picked out. */
 const storyText = (story) => h('p.story', story.split(/\[([^\]]+)\]/).map((piece, i) => (i % 2 ? h('b', piece) : piece)));
 const storyOf = (kanji) => progress.stories[kanji.id] ?? kanji.story;
@@ -91,8 +124,7 @@ const storyOf = (kanji) => progress.stories[kanji.id] ?? kanji.story;
 function storyBlock(kanji) {
   const box = h('div.story-box');
   const read = () => fill(box, storyText(storyOf(kanji)), kanji.note && h('p.note', kanji.note), h('p.quiet-links',
-    h('button.link', {onclick: edit}, 'Edit story'),
-    h('a.link', {href: `https://kanji.koohii.com/study/kanji/${encodeURIComponent(kanji.id)}`, target: '_blank', rel: 'noopener noreferrer'}, 'Other people’s stories on Koohii')));
+    h('button.link', {onclick: edit}, 'Edit story')));
   const edit = () => {
     const field = h('textarea', {rows: 5, 'aria-label': `Your story for ${kanji.meaning}`});
     field.value = storyOf(kanji);
@@ -109,10 +141,11 @@ function storyBlock(kanji) {
   read();
   return box;
 }
-const wordList = (kanji) => h('table.words', h('tbody', kanji.words.map(({word, reading, gloss}) => h('tr', h('th', {scope: 'row', lang: 'ja'}, word), h('td', {lang: 'ja'}, reading), h('td', gloss)))));
-const example = (kanji) => h('div.example', sentence(kanji), h('p', kanji.english));
+const wordList = (kanji) => h('table.words', h('tbody', kanji.words.map(({word, reading, gloss}) => h('tr', h('th', {scope: 'row', lang: 'ja'}, word), h('td', {lang: 'ja'}, reading), h('td', gloss), h('td', listen(wordKey({word, reading}), reading))))));
+const spokenSentence = (kanji) => h('div.spoken', sentence(kanji), listen(kanji.sentence, 'the sentence'));
+const example = (kanji) => h('div.example', spokenSentence(kanji), h('p', kanji.english));
 
-const top = (label, onBack, detail) => h('header.top', h('button.link', {onclick: onBack}, label), h('span.count', detail ?? ''));
+const top = (label, onBack, detail) => h('header.top', h('button.link', {onclick: onBack}, label), h('span.count', detail ?? ''), soundSwitch());
 /** The writing square on one side, everything about it on the other. */
 const desk = (square, tools, side, asking) => h(asking ? 'div.desk.asking' : 'div.desk', h('div.square', square.root, tools), side);
 
@@ -124,24 +157,33 @@ function home() {
   const now = new Date(), {due, met, fresh, sentences} = today(ids, progress, now), task = nextTask(ids, progress, now);
   const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   const plan = [due && count(due, 'review', 'reviews'), fresh && count(fresh, sentences ? 'new sentence' : 'new kanji', sentences ? 'new sentences' : 'new kanji')].filter(Boolean).join(' and ');
-  const start = () => { navigator.storage?.persist?.().catch(() => {}); study(); };
-  const done = task.type === 'done';
+  const start = () => { keepData(); study(); };
+  const done = task.type === 'done', upNext = nextNew(ids, progress);
+  const more = () => { keepData(); begin(upNext); };
   const tile = (id) => {
-    const state = strength(progress, id), kanji = byId.get(id);
-    return h(`button.tile.${state}`, {lang: 'ja', onclick: () => { location.hash = `#/${id}`; }, 'aria-label': `${id}, ${kanji.meaning}, ${{new: 'not met yet', learning: 'learning', known: 'known well'}[state]}`}, id);
+    const state = strength(progress, id), kanji = byId.get(id), isNext = upNext?.type === 'lesson' && upNext.kanji === id;
+    return h(`button.tile.${state}${isNext ? '.next' : ''}`, {lang: 'ja', onclick: () => { location.hash = `#/${id}`; },
+      'aria-label': `${id}, ${kanji.meaning}, ${isNext ? 'next to learn' : {new: 'not learned yet', learning: 'learning', known: 'known well'}[state]}`}, id);
   };
+  const steps = h('ol.how', h('li', h('b', 'Learn it.'), ' Watch the strokes, trace them, then write it from memory.'),
+    h('li', h('b', 'Recall it.'), ' It comes back just before you would forget. Swipe right if you knew it, left if you forgot. The better you know it, the longer it stays away.'),
+    h('li', h('b', 'Keep it.'), ' Once it should last three weeks, it gets a red circle.'));
   screen('home', [
     h('header.masthead',
+      soundSwitch(),
       h('div', h('h1', 'Kanji'),
-        h('p.plan', done ? (task.next ? `Done for today. The next card is back in ${waitText(task.next - now)}.` : 'Nothing to study. Raise the number of new kanji a day to begin.') : `${plan}.`)),
-      !done && h('button.main', {onclick: start}, met ? 'Study' : 'Write your first kanji')),
+        h('p.plan', !done ? `Today: ${plan}.` : task.next ? `Done for today, nice work. Your next review is in ${waitText(task.next - now)}.` : 'Nothing is planned for today.')),
+      done ? upNext && h('button', {onclick: more}, upNext.type === 'lesson' ? 'Learn one more' : 'Try one more sentence')
+        : h('button.main', {onclick: start}, !met ? 'Learn your first kanji' : due ? 'Start reviews' : sentences ? 'Start sentences' : 'Learn the next kanji')),
     !saving && h('p.warning', 'This browser is not letting the app save, so progress will be lost when you close it. Leave private browsing to fix this.'),
-    h('section.sheet-box', h('h2', met ? `${met} of ${ids.length} met` : `${ids.length} kanji, in the order you will meet them`),
+    met ? h('details.how-box', h('summary', 'How it works'), steps) : steps,
+    h('section.sheet-box', h('h2', `${met} of ${ids.length} learned`),
       h('div.sheet', ids.map(tile)),
-      h('p.quiet', sentences ? 'You have met them all, so sentences are part of each day now.' : 'Once you have met them all, you will write each one again inside a sentence.')),
+      h('p.quiet', sentences ? 'You have learned them all, so sentences are part of each day now.' : 'Once you have learned them all, you will write each one again inside a sentence.')),
     settings(),
   ], done ? {} : {' ': start, Enter: start});
 }
+const keepData = () => { navigator.storage?.persist?.().catch(() => {}); };
 
 function settings() {
   const status = h('p.quiet', {role: 'status'}, progress.backupAt ? `Last backup: ${new Date(progress.backupAt).toLocaleDateString(undefined, {day: 'numeric', month: 'long'})}.` : 'Progress is kept only on this device. Save a backup now and then.');
@@ -166,7 +208,7 @@ function settings() {
     h('details', h('summary', 'Credits'), h('p',
       'Stroke order from ', h('a', {href: 'https://kanjivg.tagaini.net', target: '_blank', rel: 'noopener noreferrer'}, 'KanjiVG'), ', copyright Ulrich Apel, used under ',
       h('a', {href: 'https://creativecommons.org/licenses/by-sa/3.0/', target: '_blank', rel: 'noopener noreferrer'}, 'CC BY-SA 3.0'),
-      '; strokes are drawn here as brush lines. Review timing by ts-fsrs (MIT). Type: Klee One, Instrument Serif and Instrument Sans (SIL Open Font License). Stories and sentences were written for this app.')));
+      '; strokes are drawn here as brush lines. Review timing by ts-fsrs (MIT). Voice: ', jp('VOICEVOX:冥鳴ひまり、VOICEVOX:玄野武宏、VOICEVOX:雀松朱司'), '. Type: Klee One, Instrument Serif and Instrument Sans (SIL Open Font License). Stories and sentences were written for this app.')));
 }
 
 async function backup(status) {
@@ -200,12 +242,20 @@ function browse(id) {
   const play = () => { hint.textContent = ''; square.play(strokes); };
   const trace = async () => {
     hint.textContent = 'Start at the dot and follow the arrow.';
-    if (await square.guide(strokes, {onStroke: coach(hint, strokes.length)}) !== undefined) { hint.textContent = ''; square.praise(); }
+    if (await square.guide(strokes, {onStroke: coach(hint, strokes.length)}) !== undefined) reward(square, hint, 'Lovely.');
   };
   const back = () => { location.hash = '#/'; };
+  const learned = isMet(progress, id), due = learned && nextReview(progress, id) - new Date();
+  const status = !learned ? 'Not learned yet' : due > 0 ? `Next review in ${waitText(due)}` : 'Ready to review';
+  // A kanji can be learned out of turn, but not before the kanji inside it.
+  const first = kanji.parts.filter((part) => byId.has(part) && !isMet(progress, part));
+  const learn = () => { keepData(); begin({type: 'lesson', kanji: id}); };
+  const invite = !learned && (first.length
+    ? h('p.invite', 'Learn ', first.flatMap((part, i) => [i ? ' and ' : '', h('a', {href: `#/${part}`, lang: 'ja'}, part)]), ' first. They are part of this one.'.replace('They are', first.length > 1 ? 'They are' : 'It is'))
+    : h('button.main.wide', {onclick: learn}, 'Learn this kanji'));
   screen('page', [
-    top('All kanji', back, isMet(progress, id) ? '' : 'Not met yet'),
-    desk(square, [hint, h('div.tools', h('button', {onclick: play}, 'Watch'), h('button', {onclick: trace}, 'Trace'))],
+    top('All kanji', back, status),
+    desk(square, [hint, h('div.tools', h('button', {onclick: play}, 'Watch'), h('button', {onclick: trace}, 'Trace')), invite],
       h('div.side', h('h1', kanji.meaning), storyBlock(kanji), wordList(kanji), example(kanji),
         h('p.quiet-links.pager', at > 0 && h('button.link', {onclick: () => go(-1)}, 'Previous'), at < ids.length - 1 && h('button.link', {onclick: () => go(1)}, 'Next')))),
   ], {Escape: back, ArrowLeft: () => go(-1), ArrowRight: () => go(1), r: play});
@@ -218,7 +268,11 @@ let last;
 function study() {
   const now = new Date(), task = nextTask(ids, progress, now, last);
   if (task.type === 'done') { last = undefined; home(); return; }
+  begin(task);
+}
+function begin(task) {
   last = task.kanji;
+  if (location.hash.length > 2) history.replaceState(null, '', '#/');
   if (task.type === 'lesson') lesson(byId.get(task.kanji)); else card(task.kind, byId.get(task.kanji));
 }
 const leave = () => { last = undefined; home(); };
@@ -227,13 +281,25 @@ function leftText() {
   return [due && `${due} to review`, fresh && `${fresh} new`].filter(Boolean).join(', ');
 }
 
-/** What to say after each stroke of a guided drawing. */
+/** What to say, and play, after each stroke of a guided drawing. */
 const coach = (line, total) => (result, done) => {
   line.classList.toggle('wrong', result !== 'good');
-  if (result === 'backwards') line.textContent = 'Right place, wrong direction. Follow the arrow.';
-  else if (result === 'off') line.textContent = 'Not quite. Start at the dot and follow the arrow.';
+  if (result === 'good') sound('stroke', done - 1); else sound('nudge');
+  if (result === 'backwards') line.textContent = 'So close! That one runs the other way. Follow the arrow.';
+  else if (result === 'off') line.textContent = 'Almost. Start at the dot and follow the arrow.';
   else line.textContent = done < total ? `${done} of ${total}` : '';
 };
+
+/** Draws the flower on a clean drawing, and says what it is the first time. */
+function reward(square, line, text) {
+  sound('done');
+  line.textContent = text;
+  if (!progress.flower) {
+    fill(line, `${text} The flower is a `, h('b', 'hanamaru'), ' (', jp('はなまる'), '), the mark teachers in Japan draw on really good work.');
+    save({...progress, flower: true});
+  }
+  return square.praise();
+}
 
 /** Watch, then trace, then draw from memory. New parts come first, watched and traced. */
 async function lesson(kanji) {
@@ -272,11 +338,12 @@ async function lesson(kanji) {
     line.classList.remove('wrong');
     setTools(h('button', {onclick: () => square.help()}, 'Show the next stroke'), h('button', {onclick: trace}, 'Trace again'));
     keys = {Escape: leave};
-    const say = coach(line, strokes.length);
+    const tell = coach(line, strokes.length);
     let misses = 0;
     const helped = await square.guide(strokes, {memory: true, onStroke: (result, done) => {
       if (result === 'good') misses = 0; else misses += 1;
-      if (result !== 'good' && misses < 2) { line.classList.add('wrong'); line.textContent = result === 'backwards' ? 'Right place, wrong direction. Try again.' : 'Not that one. Try again.'; } else say(result, done);
+      tell(result, done);
+      if (result !== 'good' && misses < 2) line.textContent = result === 'backwards' ? 'So close! That one runs the other way.' : 'Good try. Picture the story and have another go.';
     }});
     if (helped === undefined) return;
     finish(helped);
@@ -284,8 +351,9 @@ async function lesson(kanji) {
   const finish = (helped) => {
     steps.forEach((node) => { node.className = 'done'; node.removeAttribute('aria-current'); });
     save(finishLesson(progress, kanji.id, helped === 0, new Date()));
-    line.textContent = helped ? 'You will see it again in a minute.' : `That is ${kanji.meaning.split(', ')[0]}, from memory.`;
-    if (!helped) square.praise();
+    if (helped) { sound('done'); line.textContent = 'You got there. It comes back in a minute, while it is fresh.'; } else reward(square, line, `You wrote “${kanji.meaning.split(', ')[0]}” from memory!`);
+    const said = kanji.words[0];
+    setTimeout(() => { if (progress.sound && line.isConnected) speak(wordKey(said)); }, 1000);
     setTools(h('button.main', {onclick: study}, 'Next'));
     keys = {Escape: leave, ' ': study, Enter: study};
     fill(more, h('h2', 'Where you will read it'), wordList(kanji), example(kanji));
@@ -315,7 +383,8 @@ function partLesson(part, kanji) {
       fill(tools, h('button', {onclick: watch}, 'Watch again'));
       keys = {Escape: quit, r: watch};
       if (await square.guide(strokes, {onStroke: coach(line, strokes.length)}) === undefined) return;
-      line.textContent = `That part is called ${name}.`;
+      sound('done');
+      line.textContent = `Nice. That part is called ${name}.`;
       fill(tools, h('button.main', {onclick: next}, 'Next'));
       keys = {Escape: quit, ' ': next, Enter: next};
     };
@@ -327,14 +396,64 @@ function partLesson(part, kanji) {
   });
 }
 
-const GRADES = [['Again', 'I did not know it'], ['Hard', 'I got it, slowly'], ['Good', 'I knew it'], ['Easy', 'No effort']];
+const GRADES = [['Forgot', 'Back in a minute'], ['Hard', 'You got it, slowly'], ['Got it', 'You knew it'], ['Easy', 'No effort']];
+const FORGOT = 1, GOT_IT = 3;
 function grades(id) {
-  const now = new Date(), times = waits(progress, id, now);
-  const rate = (rating) => { save(review(progress, id, rating, new Date())); study(); };
+  const times = waits(progress, id, new Date());
+  const rate = (rating) => { if (rating === FORGOT) sound('nudge'); else sound('stroke', rating + 2); save(review(progress, id, rating, new Date())); study(); };
   return {
+    rate,
     node: h('div.grades', {role: 'group', 'aria-label': 'How well did you know it?'}, GRADES.map(([name, help], i) => h('button', {onclick: () => rate(i + 1), title: help}, h('strong', name), h('span', waitText(times[i]))))),
-    keys: Object.fromEntries(GRADES.map((_, i) => [String(i + 1), () => rate(i + 1)])),
+    keys: {...Object.fromEntries(GRADES.map((_, i) => [String(i + 1), () => rate(i + 1)])), ArrowLeft: () => rate(FORGOT), ArrowRight: () => rate(GOT_IT)},
   };
+}
+
+/** Lets an answered card be thrown right for "got it" or left for "forgot". Up and down still scroll. */
+function swipeable(node, onSwipe) {
+  const FAR = 96;
+  const stamps = [h('span.stamp.left', {'aria-hidden': 'true'}, 'Forgot'), h('span.stamp.right', {'aria-hidden': 'true'}, 'Got it')];
+  node.append(...stamps);
+  node.classList.add('swipeable');
+  let drag = null, gone = false;
+  const place = (x) => {
+    node.style.transform = x ? `translateX(${x}px) rotate(${x / 28}deg)` : '';
+    stamps[0].style.opacity = Math.min(1, Math.max(0, -x / FAR));
+    stamps[1].style.opacity = Math.min(1, Math.max(0, x / FAR));
+  };
+  node.addEventListener('pointerdown', (event) => {
+    if (gone || drag || event.button > 0 || event.target.closest('textarea')) return;
+    drag = {id: event.pointerId, x: event.clientX, y: event.clientY, at: event.timeStamp, moving: false};
+  });
+  node.addEventListener('pointermove', (event) => {
+    if (!drag || drag.id !== event.pointerId) return;
+    const x = event.clientX - drag.x, y = event.clientY - drag.y;
+    if (!drag.moving) {
+      if (Math.abs(y) > 12 && Math.abs(y) > Math.abs(x)) { drag = null; return; }
+      if (Math.abs(x) < 12) return;
+      drag.moving = true;
+      node.setPointerCapture(event.pointerId);
+      node.classList.add('dragging');
+    }
+    place(x);
+  });
+  const end = (event) => {
+    if (!drag || drag.id !== event.pointerId) return;
+    const {moving, x: from, at} = drag, x = event.clientX - from;
+    drag = null;
+    if (!moving) return;
+    node.classList.remove('dragging');
+    // A drag that ends on a button must not also press it.
+    const swallow = (click) => { click.stopPropagation(); click.preventDefault(); };
+    node.addEventListener('click', swallow, {capture: true, once: true});
+    setTimeout(() => node.removeEventListener('click', swallow, {capture: true}), 50);
+    const quick = Math.abs(x) > 40 && Math.abs(x) / (event.timeStamp - at) > 0.6;
+    if (event.type === 'pointercancel' || (Math.abs(x) < FAR && !quick)) { place(0); return; }
+    gone = true;
+    place(Math.sign(x) * (innerWidth + 80));
+    setTimeout(() => onSwipe(x > 0), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 180);
+  };
+  node.addEventListener('pointerup', end);
+  node.addEventListener('pointercancel', end);
 }
 
 function card(kind, kanji) {
@@ -352,24 +471,31 @@ function card(kind, kanji) {
 
   const reveal = async () => {
     const drawn = writing ? paper.drawn() : [];
-    const {node, keys: gradeKeys} = grades(id);
+    const {node, rate, keys: gradeKeys} = grades(id);
     const replay = () => (writing && drawn.length ? square.compare(strokes) : square.play(strokes));
-    line.textContent = writing ? describeDrawing(drawn, strokes) : '';
-    fill(tools, node);
+    const verdict = writing ? describeDrawing(drawn, strokes) : '';
+    line.textContent = verdict;
+    if (/^(All|One stroke,)/.test(verdict)) { sound('done'); line.textContent = `Lovely. ${verdict}`; }
+    fill(tools, node, h('p.swipe-hint', 'Or swipe the card: right if you got it, left if you forgot.'));
     side.parentNode.classList.remove('asking');
-    fill(side, [kind === 's' && sentence(kanji), kind === 's' && h('p.english', kanji.english), h('h1', kanji.meaning), storyBlock(kanji), wordList(kanji), kind !== 's' && example(kanji),
+    swipeable(side.parentNode, (knew) => rate(knew ? GOT_IT : FORGOT));
+    fill(side, [kind === 's' && spokenSentence(kanji), kind === 's' && h('p.english', kanji.english), h('h1', kanji.meaning), storyBlock(kanji), wordList(kanji), kind !== 's' && example(kanji),
       h('p.quiet-links', h('button.link', {onclick: replay}, 'Play the strokes again'))]);
     square.root.setAttribute('aria-label', `Stroke order of ${kanji.id}`);
     keys = {Escape: leave, r: replay, ...gradeKeys};
     say(`${kanji.id}, ${kanji.meaning}`);
     replay();
+    if (kind === 's' && progress.sound) setTimeout(() => { if (node.isConnected) speak(kanji.sentence); }, 700);
   };
 
   screen('page', [top('Stop for now', leave, leftText()), desk(square, [line, tools], side, true)], {Escape: leave, ' ': reveal, Enter: reveal});
   if (writing) {
     const undo = h('button', {onclick: () => paper.undo(), disabled: true}, 'Undo'), wipe = h('button', {onclick: () => paper.clear(), disabled: true}, 'Clear');
     const check = h('button.main', {onclick: reveal}, 'Show answer');
+    let before = 0;
     paper = square.free((count) => {
+      if (count > before) sound('stroke', count - 1);
+      before = count;
       undo.disabled = wipe.disabled = count === 0;
       check.textContent = count ? 'Check' : 'Show answer';
     });
@@ -378,6 +504,7 @@ function card(kind, kanji) {
     keys.z = () => paper.undo();
   } else {
     square.show(strokes);
+    square.root.addEventListener('click', () => { if (side.parentNode.classList.contains('asking')) reveal(); });
     fill(tools, h('button.main', {onclick: reveal}, 'Show answer'));
   }
 }
@@ -391,4 +518,4 @@ addEventListener('hashchange', route);
 route();
 // A new day may have started since the app was last on screen.
 document.addEventListener('visibilitychange', () => { if (!document.hidden && app.className === 'home') home(); });
-if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(keepVoice).catch(() => {});

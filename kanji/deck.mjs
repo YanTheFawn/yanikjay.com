@@ -4,7 +4,7 @@ import {createEmptyCard, fsrs} from './vendor/ts-fsrs.mjs';
 
 /** @typedef {1 | 2 | 3 | 4} Rating 1 Again, 2 Hard, 3 Good, 4 Easy. */
 /** @typedef {{card: Record<string, unknown>, log: {at: string, rating: Rating}[]}} CardProgress */
-/** @typedef {{version: 1, cards: Record<string, CardProgress>, parts: string[], stories: Record<string, string>, perDay: number, backupAt?: string}} Progress */
+/** @typedef {{version: 1, cards: Record<string, CardProgress>, parts: string[], stories: Record<string, string>, perDay: number, sound: boolean, flower: boolean, backupAt?: string}} Progress */
 
 // Card ids: "w:休" write it from the story, "r:休" recall it from the kanji, "s:休" write it in a sentence.
 export const STORAGE_KEY = 'kanji-v1';
@@ -15,7 +15,7 @@ const AHEAD = 20 * 60 * 1000;
 const KNOWN_DAYS = 21;
 const scheduler = fsrs();
 
-export const emptyProgress = () => ({version: 1, cards: {}, parts: [], stories: {}, perDay: PER_DAY});
+export const emptyProgress = () => ({version: 1, cards: {}, parts: [], stories: {}, perDay: PER_DAY, sound: true, flower: false});
 
 const revive = (card) => ({...card, due: new Date(card.due), ...(card.last_review ? {last_review: new Date(card.last_review)} : {})});
 const store = (card) => JSON.parse(JSON.stringify(card));
@@ -39,6 +39,9 @@ export function finishLesson(progress, kanji, clean, now) {
 }
 
 export const isMet = (progress, kanji) => Boolean(progress.cards[`w:${kanji}`]);
+
+/** When the first of a learned kanji's two cards comes back. */
+export const nextReview = (progress, kanji) => new Date(Math.min(...['w', 'r'].map((kind) => progress.cards[`${kind}:${kanji}`]).filter(Boolean).map(({card}) => Date.parse(card.due))));
 
 /** new, learning or known, for the practice sheet. */
 export function strength(progress, kanji) {
@@ -115,6 +118,8 @@ export function readProgress(text) {
     progress.stories = Object.fromEntries(Object.entries(value.stories).filter(([, story]) => typeof story === 'string'));
   }
   if (Number.isInteger(value.perDay)) progress.perDay = Math.min(MAX_PER_DAY, Math.max(0, value.perDay));
+  progress.sound = value.sound !== false;
+  progress.flower = value.flower === true;
   if (validDate(value.backupAt)) progress.backupAt = value.backupAt;
   return progress;
 }
@@ -131,7 +136,11 @@ export function waitText(ms) {
   return months < 12 ? `${months} months` : `${Math.round(days / 36.5) / 10} yr`;
 }
 
-/** A sentence as pieces: plain kana, or kanji with a reading. */
+/** A sentence as pieces: plain kana, or kanji with a reading. `word` is true inside the word being taught. */
 export function sentencePieces(sentence) {
-  return [...sentence.matchAll(/([\u4e00-\u9fff]+)\(([ぁ-ん]+)\)|[^\u4e00-\u9fff]+/gu)].map((match) => (match[1] ? {text: match[1], reading: match[2]} : {text: match[0]}));
+  let word = false;
+  return sentence.split(/([{}])/).flatMap((part) => {
+    if (part === '{' || part === '}') { word = part === '{'; return []; }
+    return [...part.matchAll(/([\u4e00-\u9fff]+)\(([ぁ-ん]+)\)|[^\u4e00-\u9fff]+/gu)].map((match) => ({text: match[1] ?? match[0], ...(match[1] && {reading: match[2]}), word}));
+  });
 }

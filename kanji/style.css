@@ -59,6 +59,8 @@ button.main { background: var(--ink); border-color: var(--ink); color: var(--on-
 
 /* Home */
 .masthead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; margin: 12px 0 28px; }
+.masthead { position: relative; }
+.masthead > .listen { position: absolute; top: -16px; right: 0; margin: 0; }
 .masthead > * { margin-top: 12px; }
 .masthead h1 { font-size: 64px; }
 .masthead .main { padding: 12px 28px; font-size: 18px; }
@@ -70,6 +72,7 @@ button.main { background: var(--ink); border-color: var(--ink); color: var(--on-
 .tile::before { content: ""; display: block; padding-top: 100%; }
 .tile { display: flex; align-items: center; justify-content: center; }
 .tile.new { color: var(--faint); }
+.tile.next { background: var(--ink); color: var(--on-ink); }
 .tile.known::after { content: ""; position: absolute; top: 8%; left: 8%; width: 84%; height: 84%; border: 2px solid var(--model); border-radius: 50%; }
 .tile:focus-visible { z-index: 1; }
 .sheet + .quiet { margin-top: 12px; max-width: 60ch; }
@@ -82,9 +85,17 @@ button.main { background: var(--ink); border-color: var(--ink); color: var(--on-
 .settings details { margin-top: 16px; color: var(--soft); font-size: 14px; }
 .settings summary { cursor: pointer; min-height: 32px; }
 
+/* How it works */
+.how { margin: 0 0 28px; padding: 0 0 0 1.3em; max-width: 60ch; }
+.how li { padding: 3px 0 3px 4px; }
+.how b { font-weight: 600; }
+.how-box { margin: -12px 0 24px; color: var(--soft); }
+.how-box summary { cursor: pointer; min-height: 36px; font-size: 15px; }
+.how-box .how { margin-bottom: 0; }
+
 /* One kanji: the square and what goes with it */
 .top { display: flex; align-items: center; justify-content: space-between; margin: -10px 0 8px; }
-.count { color: var(--soft); font-size: 15px; font-variant-numeric: tabular-nums; }
+.count { flex: 1; text-align: right; margin-right: 14px; color: var(--soft); font-size: 15px; font-variant-numeric: tabular-nums; }
 .square { width: 100%; max-width: 400px; margin: 0 auto; }
 .stage { display: block; width: 100%; background: var(--paper); border: 1px solid var(--rule); border-radius: 4px; }
 .stage.writable { touch-action: none; cursor: crosshair; }
@@ -102,8 +113,12 @@ button.main { background: var(--ink); border-color: var(--ink); color: var(--on-
 .number text { fill: var(--paper); font: 600 6.4px "Instrument Sans", sans-serif; }
 .number.past { opacity: 0.35; transition: opacity 0.4s; }
 .coach { min-height: 52px; padding: 12px 0 4px; font-size: 16px; line-height: 1.35; }
-.coach.wrong { color: var(--model); }
-.tools { display: flex; margin: 0 -4px; }
+.top .listen span { display: none; }
+.coach.wrong { color: var(--ink); font-weight: 500; }
+.tools { display: flex; flex-wrap: wrap; margin: 0 -4px; }
+.swipe-hint { flex: 0 0 100%; padding: 6px 4px 0; color: var(--soft); font-size: 14px; text-align: center; }
+.wide { width: 100%; margin-top: 4px; min-height: 52px; }
+.invite { margin-top: 10px; }
 .tools > button { flex: 1 1 auto; margin: 4px; padding-left: 8px; padding-right: 8px; }
 .grades { display: grid; grid-template-columns: repeat(4, 1fr); flex: 1; margin: 4px; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; }
 .grades button { border: 0; border-radius: 0; min-height: 62px; padding: 6px 2px; }
@@ -128,19 +143,34 @@ textarea { width: 100%; font: inherit; color: inherit; background: var(--paper);
 .words th, .words td { text-align: left; vertical-align: baseline; padding: 10px 14px 10px 0; border-top: 1px solid var(--rule); font-weight: 400; }
 .words th { font-size: 22px; font-weight: 600; white-space: nowrap; }
 .words td[lang] { white-space: nowrap; }
-.words td:last-child { width: 60%; padding-right: 0; color: var(--soft); font-size: 15px; }
+.words td:nth-child(3) { width: 60%; color: var(--soft); font-size: 15px; }
+.words td:last-child { padding: 0; vertical-align: middle; }
 .sentence { font-size: 26px; line-height: 2; }
 .sentence rt { font-size: 0.46em; color: var(--soft); }
 .example { border-top: 1px solid var(--rule); padding-top: 6px; }
 .example .sentence { font-size: 22px; }
 .example p + p, .english { color: var(--soft); }
-mark { color: inherit; background: none; box-shadow: inset 0 -2px var(--model); }
-mark.blank { color: var(--model); padding: 0 2px; }
+.word { border-bottom: 2px solid var(--model); padding-bottom: 1px; }
+mark { color: var(--model); background: none; }
+.spoken { display: flex; align-items: center; justify-content: space-between; }
+.listen { display: inline-flex; align-items: center; justify-content: center; flex: none; border: 0; min-width: 44px; min-height: 44px; padding: 0; color: var(--soft); font-size: 15px; }
+.listen span { margin-left: 6px; }
+.icon { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.listen:active { color: var(--model); }
 .more:empty { display: none; }
 .more > * + * { margin-top: 10px; }
 
+/* An answered card can be thrown to either side */
+main { overflow-x: clip; }
+.swipeable { position: relative; touch-action: pan-y; transition: transform 0.2s ease-out; }
+.swipeable.dragging { transition: none; cursor: grabbing; -webkit-user-select: none; user-select: none; }
+.stamp { position: absolute; top: 24px; z-index: 2; padding: 6px 16px; border-radius: 6px; border: 2px solid; background: var(--paper); font: 400 32px/1.2 var(--serif); opacity: 0; pointer-events: none; }
+.stamp.right { left: 16px; transform: rotate(-8deg); color: var(--model); }
+.stamp.left { right: 16px; transform: rotate(8deg); color: var(--soft); }
+
 /* On a phone the question sits above the square, so it is read before writing. */
 @media (max-width: 759px) {
+  .masthead > button.main, .masthead > button:not(.listen) { width: 100%; }
   .desk { display: flex; flex-direction: column; }
   .asking .side { order: -1; margin: 4px 0 16px; }
 }

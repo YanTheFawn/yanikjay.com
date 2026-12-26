@@ -22,7 +22,7 @@ const flower = (() => {
     const r = 40 + 7 * Math.abs(Math.sin(a * 4));
     points.push([54.5 + Math.cos(a - 1.6) * r, 54.5 + Math.sin(a - 1.6) * r]);
   }
-  return resample(points, 260);
+  return resample(points, 420);
 })();
 
 export function createStage() {
