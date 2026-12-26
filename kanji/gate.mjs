@@ -7,6 +7,8 @@ const TRIED = 'kanji-opened';
 async function enter() {
   sessionStorage.setItem(TRIED, String(Date.now()));
   await navigator.serviceWorker.ready;
+  // An older service worker can be replaced during the reload, and then the reload is lost. The page is still here, so it starts again.
+  navigator.serviceWorker.addEventListener('controllerchange', () => location.reload());
   location.reload();
 }
 
