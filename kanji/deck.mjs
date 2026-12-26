@@ -4,7 +4,7 @@ import {createEmptyCard, fsrs} from './vendor/ts-fsrs.mjs';
 
 /** @typedef {1 | 2 | 3 | 4} Rating 1 Again, 2 Hard, 3 Good, 4 Easy. */
 /** @typedef {{card: Record<string, unknown>, log: {at: string, rating: Rating}[]}} CardProgress */
-/** @typedef {{version: 1, cards: Record<string, CardProgress>, parts: string[], stories: Record<string, string>, perDay: number, sound: boolean, flower: boolean, backupAt?: string}} Progress */
+/** @typedef {{version: 1, cards: Record<string, CardProgress>, parts: string[], stories: Record<string, string>, signs: string[], perDay: number, sound: boolean, flower: boolean, backupAt?: string}} Progress */
 
 // Card ids: "w:休" write it from the story, "r:休" recall it from the kanji, "s:休" write it in a sentence.
 export const STORAGE_KEY = 'kanji-v1';
@@ -19,7 +19,7 @@ const SENTENCE_DAYS = 7;
 const WORD_DAYS = [0, 4, 12];
 const scheduler = fsrs();
 
-export const emptyProgress = () => ({version: 1, cards: {}, parts: [], stories: {}, perDay: PER_DAY, sound: true, flower: false});
+export const emptyProgress = () => ({version: 1, cards: {}, parts: [], stories: {}, signs: [], perDay: PER_DAY, sound: true, flower: false});
 
 const revive = (card) => ({...card, due: new Date(card.due), ...(card.last_review ? {last_review: new Date(card.last_review)} : {})});
 const store = (card) => JSON.parse(JSON.stringify(card));
@@ -134,6 +134,7 @@ export function readProgress(text) {
   const progress = emptyProgress();
   progress.cards = Object.fromEntries(Object.entries(value.cards).filter(([id, entry]) => /^[wrs]:.$/u.test(id) && isSavedCard(entry)));
   if (Array.isArray(value.parts)) progress.parts = value.parts.filter((part) => typeof part === 'string');
+  if (Array.isArray(value.signs)) progress.signs = value.signs.filter((sign) => typeof sign === 'string');
   if (value.stories && typeof value.stories === 'object') {
     progress.stories = Object.fromEntries(Object.entries(value.stories).filter(([, story]) => typeof story === 'string'));
   }

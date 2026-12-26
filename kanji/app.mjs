@@ -1,4 +1,5 @@
 import {KANJI, LOOKALIKES, PARTS} from './data/kanji.mjs';
+import {EXTRA, PHOTOS, PLACES, signKey, signReading} from './data/signs.mjs';
 import {STROKES} from './data/strokes-data.mjs';
 import {emptyProgress, finishLesson, isMet, mixUps, nextNew, nextReview, nextTask, readProgress, review, sentencePieces, STORAGE_KEY, strength, today, waits, waitText, wordsOpen} from './deck.mjs';
 import {hush, keepVoice, sounds, speak} from './sound.mjs';
@@ -57,7 +58,7 @@ let keys = {}; // This screen's shortcuts.
 function screen(name, children, shortcuts = {}) {
   hush();
   keys = shortcuts;
-  app.className = name;
+  app.className = name.replace('.', ' ');
   fill(app, children);
   scrollTo(0, 0);
 }
@@ -194,6 +195,7 @@ function home() {
         : h('button.main', {onclick: start}, !met ? 'Learn your first kanji' : due ? 'Start reviews' : sentences ? 'Write a sentence' : 'Learn the next kanji')),
     !saving && h('p.warning', 'This browser is not letting the app save, so progress will be lost when you close it. Leave private browsing to fix this.'),
     met ? h('details.how-box', h('summary', 'How it works'), steps) : steps,
+    h('ul.places', h('li', h('button', {onclick: () => { location.hash = '#/signs'; }}, h('strong', 'Signs in Japan'), h('span', signsLine())))),
     h('section.sheet-box', h('h2', `${met} of ${ids.length} learned`),
       h('div.sheet', ids.map(tile)),
       h('p.quiet', 'Once a kanji should last a week, you also write it inside a sentence.')),
@@ -225,7 +227,8 @@ function settings() {
     h('details', h('summary', 'Credits'), h('p',
       'Stroke order from ', h('a', {href: 'https://kanjivg.tagaini.net', target: '_blank', rel: 'noopener noreferrer'}, 'KanjiVG'), ', copyright Ulrich Apel, used under ',
       h('a', {href: 'https://creativecommons.org/licenses/by-sa/3.0/', target: '_blank', rel: 'noopener noreferrer'}, 'CC BY-SA 3.0'),
-      '; strokes are drawn here as brush lines. Review timing by ts-fsrs (MIT). Voice: ', jp('VOICEVOX:冥鳴ひまり、VOICEVOX:玄野武宏、VOICEVOX:雀松朱司'), '. Type: Klee One, Instrument Serif and Instrument Sans (SIL Open Font License). Stories and sentences were written for this app.')));
+      '; strokes are drawn here as brush lines. Review timing by ts-fsrs (MIT). Voice: ', jp('VOICEVOX:冥鳴ひまり、VOICEVOX:玄野武宏、VOICEVOX:雀松朱司'), '. Type: Klee One, Instrument Serif and Instrument Sans (SIL Open Font License). Stories and sentences were written for this app.'),
+      h('p', 'Sign photos, all cropped and from Wikimedia Commons: ', [...new Map(Object.values(PHOTOS).map((photo) => [photo.page, photo])).values()].flatMap(({page, author, license, link}, i) => [i ? ', ' : '', h('a', {href: page, target: '_blank', rel: 'noopener noreferrer'}, author), ' (', link ? h('a', {href: link, target: '_blank', rel: 'noopener noreferrer'}, license) : license.toLowerCase(), ')']), '. Signs without a photo are drawn for this app.')));
 }
 
 async function backup(status) {
@@ -248,6 +251,96 @@ async function backup(status) {
   }
   save(stamped);
   status.textContent = 'Backup saved.';
+}
+
+// Signs. Working one out is practice, not a review: it never changes a kanji's schedule.
+
+const isKanji = (text) => /[\u4e00-\u9fff]/u.test(text);
+const signId = (place, sign) => `${place.id}/${sign.id}`;
+const unread = (place) => place.signs.filter((sign) => !progress.signs.includes(signId(place, sign)));
+const knowsAll = (sign) => [...sign.id].filter(isKanji).every((id) => isMet(progress, id));
+
+function placeRow(place) {
+  const read = place.signs.length - unread(place).length, ready = unread(place).filter(knowsAll).length;
+  return h('li', h('button', {onclick: () => { location.hash = `#/signs/${place.id}`; }}, h('strong', place.name),
+    h('span', read === place.signs.length ? `All ${read} read` : ready ? `${ready} use only kanji you know` : `${read} of ${place.signs.length} read`)));
+}
+
+function signsLine() {
+  const left = PLACES.flatMap(unread), ready = left.filter(knowsAll).length, all = PLACES.flatMap(({signs}) => signs).length;
+  return ready ? `${ready} you could read now` : left.length < all ? `${all - left.length} of ${all} read` : 'Stations, streets, shops';
+}
+function places() {
+  stage?.stop();
+  const back = () => { location.hash = '#/'; };
+  screen('page.signs', [top('Home', back, ''), h('h1', 'Signs in Japan'), h('p.quiet', 'What you see when you travel. Kanji you have learned are underlined, and the others show how they are read.'), h('ul.places', PLACES.map(placeRow))], {Escape: back});
+}
+
+/** The sign as you would meet it: a photo of only the sign, or one drawn in the usual style. */
+const board = (place, sign) => (PHOTOS[sign.id] ? h('img.close', {src: PHOTOS[sign.id].close, alt: `A photo of a sign: ${sign.id}`}) : h(`div.board.${sign.look ?? place.id}`, {lang: 'ja'}, sign.id));
+/** Kanji you have learned stand out; the others show their reading unless `all` is set, when every one does. */
+const signText = (sign, all) => h('p.sign-text', {lang: 'ja'}, sentencePieces(sign.text).map(({text, reading}) => {
+  if (!reading) return text;
+  const known = [...text].every((id) => isMet(progress, id));
+  return h(known ? 'span.known' : 'span', all || !known ? ruby(text, reading) : text);
+}));
+
+function photoOf(sign) {
+  const {wide, size, box: [left, top, width, height], author, license} = PHOTOS[sign.id];
+  return h('figure.where', h('div', h('img', {src: wide, width: size[0], height: size[1], alt: 'The place where the sign was photographed'}), h('span.ring', {style: `left:${left}%;top:${top}%;width:${width}%;height:${height}%`})),
+    h('figcaption', `Photo: ${author}, ${license}, cropped`));
+}
+
+function signsAt(place) {
+  stage?.stop();
+  const back = () => { location.hash = '#/signs'; };
+  const read = place.signs.length - unread(place).length;
+  const start = () => readSign(place, unread(place).length ? unread(place) : place.signs);
+  const list = h('ul.sign-list', place.signs.map((sign) => h('li', h('button', {onclick: () => readSign(place, [sign, ...unread(place).filter((other) => other !== sign)]), 'aria-label': `${sign.id}${progress.signs.includes(signId(place, sign)) ? ', read' : ''}`},
+    h('b', {lang: 'ja'}, [...sign.id].map((character) => h(isKanji(character) && isMet(progress, character) ? 'span.known' : 'span', character))),
+    h('span', progress.signs.includes(signId(place, sign)) ? sign.english : knowsAll(sign) ? 'You know every kanji' : '')))));
+  let scene = null;
+  if (place.scene) {
+    const {wide, size, author, license} = PHOTOS[place.signs[0].id];
+    scene = h('figure.scene', h('div.pan', {tabindex: '0', role: 'group', 'aria-label': 'A street full of signs. Scroll sideways to see all of it.'}, h('div', h('img', {src: wide, width: size[0], height: size[1], alt: ''}),
+      place.signs.map((sign) => { const [left, top, width, height] = PHOTOS[sign.id].box;
+        return h(progress.signs.includes(signId(place, sign)) ? 'button.spot.read' : 'button.spot', {style: `left:${left}%;top:${top}%;width:${width}%;height:${height}%`, 'aria-label': `Read ${sign.id}`, onclick: () => readSign(place, [sign, ...unread(place).filter((other) => other !== sign)])}); }))),
+    h('figcaption', `Tap an outlined sign. Photo: ${author}, ${license}, cropped`));
+  }
+  screen('page.signs', [top('All places', back, `${read} of ${place.signs.length} read`), h('h1', place.name), scene,
+    h('button.main', {onclick: start}, unread(place).length ? read ? 'Keep reading' : 'Read the first sign' : 'Read them again'), list], {Escape: back, ' ': start, Enter: start});
+}
+
+/** Work one sign out, look, then say whether you had it. */
+function readSign(place, queue) {
+  const [sign, ...rest] = queue;
+  if (!sign) { signsAt(place); return; }
+  const back = () => signsAt(place);
+  const line = h('h1.question', 'What does it say?'), body = h('div.answer'), tools = h('div.tools');
+  const text = h('div', signText(sign)), seen = h('div.seen', board(place, sign));
+  const sheet = h('div.sign', seen, text, line, body, tools);
+  const rate = (knew) => {
+    if (knew) { sound('stroke', 5); save({...progress, signs: [...new Set([...progress.signs, signId(place, sign)])]}); } else sound('nudge');
+    readSign(place, knew ? rest : [...rest, sign]);
+  };
+  const reveal = () => {
+    line.textContent = sign.english;
+    line.classList.remove('question');
+    fill(text, signText(sign, true));
+    if (PHOTOS[sign.id]) fill(seen, photoOf(sign));
+    fill(body, h('div.spoken', h('p', {lang: 'ja'}, signReading(sign)), listen(signKey(sign), signReading(sign))), h('p.story', sign.where),
+      h('table.words', h('tbody', [...new Set([...sign.id].filter(isKanji))].map((id) => h('tr', h('th', {scope: 'row', lang: 'ja'}, id), h('td', byId.has(id) ? byId.get(id).meaning.split(', ')[0] : EXTRA[id]),
+        h('td', isMet(progress, id) ? h('b.known', 'You know this one') : byId.has(id) ? 'Coming up in your lessons' : 'Not one of the 111'))))));
+    fill(tools, h('button', {onclick: () => rate(false)}, 'Not yet'), h('button.main', {onclick: () => rate(true)}, 'I read it'));
+    swipeable(sheet, rate, ['Not yet', 'Read it']);
+    keys = {Escape: back, ArrowLeft: () => rate(false), ArrowRight: () => rate(true), '1': () => rate(false), '3': () => rate(true)};
+    say(`${signReading(sign)}, ${sign.english}`);
+    if (progress.sound) speak(signKey(sign));
+  };
+  const lit = [...new Set([...sign.id].filter(isKanji))], known = lit.filter((id) => isMet(progress, id)).length;
+  fill(body, h('p.quiet', known === lit.length ? 'You know every kanji here.' : known ? `You know ${known} of the ${lit.length} kanji here.` : 'All new kanji, so their readings are shown. Take a guess.'));
+  fill(tools, h('button.main', {onclick: reveal}, 'Show answer'));
+  screen('page.signs', [top(place.name, back, `${place.signs.length - unread(place).length} of ${place.signs.length} read`), sheet], {Escape: back, ' ': reveal, Enter: reveal});
 }
 
 // One kanji, opened from the sheet
@@ -429,9 +522,9 @@ function grades(id) {
 }
 
 /** Lets an answered card be thrown right for "got it" or left for "forgot". Up and down still scroll. */
-function swipeable(node, onSwipe) {
+function swipeable(node, onSwipe, [left, right] = ['Forgot', 'Got it']) {
   const FAR = 96;
-  const stamps = [h('span.stamp.left', {'aria-hidden': 'true'}, 'Forgot'), h('span.stamp.right', {'aria-hidden': 'true'}, 'Got it')];
+  const stamps = [h('span.stamp.left', {'aria-hidden': 'true'}, left), h('span.stamp.right', {'aria-hidden': 'true'}, right)];
   node.append(...stamps);
   node.classList.add('swipeable');
   let drag = null, gone = false;
@@ -529,10 +622,11 @@ function card(kind, kanji) {
   }
 }
 
-// Addresses: #/ is home and #/休 is one kanji. Studying stays on the home address.
+// Addresses: #/ is home, #/休 is one kanji and #/signs/station is one place's signs. Studying stays on the home address.
 function route() {
   const id = decodeURIComponent(location.hash.slice(2));
-  if (byId.has(id)) browse(id); else home();
+  const place = PLACES.find((one) => id === `signs/${one.id}`);
+  if (byId.has(id)) browse(id); else if (place) signsAt(place); else if (id === 'signs') places(); else home();
 }
 addEventListener('hashchange', route);
 route();
