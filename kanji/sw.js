@@ -1,4 +1,6 @@
 // Opens the encrypted app for a device that has the key, and keeps the encrypted files so it works without a connection.
+// Saved when the app asks for them, not with every release.
+const LATER = /^(audio|signs)\//;
 const SAVED = 'kanji-locked-1', LIST = 'locked/list.bin', PUBLIC = /\/(sw\.js|gate\.mjs|key\.mjs|lock\.json|manifest\.webmanifest|icon-\d+\.png)$/;
 
 const storeKey = (mode, act) => new Promise((resolve) => {
@@ -35,7 +37,7 @@ async function savedList(key) {
   // A saved list from before a password change cannot be opened, so it counts as none.
   try { return saved ? (list = await readList(key, await saved.arrayBuffer())) : undefined; } catch { return undefined; }
 }
-/** Looks for a new release. The device moves to it only once all of it but the voice clips is saved. */
+/** Looks for a new release. The device moves to it only once all of it but the voice clips and photos is saved. */
 async function update(key) {
   const response = await fetch(LIST, {cache: 'no-store'});
   if (!response.ok) throw new Error(`list: ${response.status}`);
@@ -44,7 +46,7 @@ async function update(key) {
   // A list that this key cannot open means that the password was changed.
   try { next = await readList(key, data); } catch { list = undefined; await forgetKey(); return undefined; }
   if (next.release !== (await savedList(key))?.release) {
-    await saveAll(Object.entries(next.files).filter(([path]) => !path.endsWith('.mp3')).map(([, file]) => file));
+    await saveAll(Object.entries(next.files).filter(([path]) => !LATER.test(path)).map(([, file]) => file));
     const cache = await caches.open(SAVED);
     await cache.put(LIST, copy);
     list = next;
@@ -78,7 +80,8 @@ self.addEventListener('fetch', (event) => {
   const path = decodeURIComponent(url.pathname.slice(new URL(self.registration.scope).pathname.length)) || 'index.html';
   event.respondWith(answer(event.request, path));
 });
-// The app asks for every voice clip to be saved once it is open.
+// The app asks for the clips and photos it will need.
 self.addEventListener('message', (event) => {
-  if (event.data === 'keep everything') event.waitUntil(readKey().then(async (key) => { const now = key && await savedList(key); if (now) await saveAll(Object.values(now.files)); }).catch(() => {}));
+  const wanted = event.data?.keep;
+  if (Array.isArray(wanted)) event.waitUntil(readKey().then(async (key) => { const now = key && await savedList(key); if (now) await saveAll(wanted.map((path) => now.files[path]).filter(Boolean)); }).catch(() => {}));
 });
