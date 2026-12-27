@@ -12,6 +12,14 @@ const storeKey = (mode, act) => new Promise((resolve) => {
 const readKey = () => storeKey('readonly', (store) => store.get('key'));
 const forgetKey = () => storeKey('readwrite', (store) => store.delete('key'));
 
+/** Whether the password was changed since this device opened the lock. A device from before the lock was noted counts as changed. */
+async function lockChanged() {
+  const opened = await storeKey('readonly', (store) => store.get('lock'));
+  if (!opened) return true;
+  const response = await fetch('lock.json', {cache: 'no-store'});
+  return (await response.json()).salt !== opened;
+}
+
 const decrypt = async (key, data) => crypto.subtle.decrypt({name: 'AES-GCM', iv: data.slice(0, 12)}, key, data.slice(12));
 const readList = async (key, data) => JSON.parse(new TextDecoder().decode(await decrypt(key, data)));
 const address = (id) => new URL(`locked/${id}`, self.registration.scope).href;
@@ -43,8 +51,13 @@ async function update(key) {
   if (!response.ok) throw new Error(`list: ${response.status}`);
   const copy = response.clone(), data = await response.arrayBuffer();
   let next;
-  // A list that this key cannot open means that the password was changed.
-  try { next = await readList(key, data); } catch { list = undefined; await forgetKey(); return undefined; }
+  // A list that this key cannot open means that the password was changed, or that something else answered, such as the login page of a hotel's Wi-Fi.
+  try { next = await readList(key, data); } catch (error) {
+    if (!(await lockChanged())) throw error;
+    list = undefined;
+    await forgetKey();
+    return undefined;
+  }
   if (next.release !== (await savedList(key))?.release) {
     await saveAll(Object.entries(next.files).filter(([path]) => !LATER.test(path)).map(([, file]) => file));
     const cache = await caches.open(SAVED);

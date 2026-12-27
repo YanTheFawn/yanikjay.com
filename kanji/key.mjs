@@ -17,4 +17,5 @@ const open = () => new Promise((resolve, reject) => {
 });
 const run = async (mode, act) => { const db = await open(); return new Promise((resolve, reject) => { const request = act(db.transaction('key', mode).objectStore('key')); request.onsuccess = () => { db.close(); resolve(request.result); }; request.onerror = () => { db.close(); reject(request.error); }; }); };
 export const readKey = () => run('readonly', (store) => store.get('key')).catch(() => undefined);
-export const saveKey = (key) => run('readwrite', (store) => store.put(key, 'key'));
+/** Also keeps which lock the key is for, so that sw.js can tell a changed password from a bad connection. */
+export const saveKey = async (key, {salt}) => { await run('readwrite', (store) => store.put(salt, 'lock')); await run('readwrite', (store) => store.put(key, 'key')); };
