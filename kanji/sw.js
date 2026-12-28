@@ -1,6 +1,6 @@
 // Opens the encrypted app for a device that has the key, and keeps the encrypted files so it works without a connection.
 // Saved when the app asks for them, not with every release.
-const LATER = /^(audio|signs)\//;
+const LATER = /^(audio|signs|voices)\//;
 const SAVED = 'kanji-locked-1', LIST = 'locked/list.bin', PUBLIC = /\/(sw\.js|gate\.mjs|key\.mjs|lock\.json|manifest\.webmanifest|icon-\d+\.png)$/;
 
 const storeKey = (mode, act) => new Promise((resolve) => {
