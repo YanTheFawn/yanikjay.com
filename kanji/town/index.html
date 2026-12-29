@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Kanji</title>
+</head>
+<body>
+<!-- A device that cannot open the app yet gets this page. It goes to the password screen, which comes back to the town with whatever followed the #. -->
+<script>location.replace('../#town' + (location.hash.length > 1 ? '&' + location.hash.slice(1) : ''));</script>
+<noscript>This app needs JavaScript.</noscript>
+</body>
+</html>

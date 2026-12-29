@@ -88,10 +88,10 @@ async function savedPage() {
   return file && await (await caches.open(SAVED)).match(address(file.id)) ? {key, page: await reply(key, file)} : undefined;
 }
 /** Opens the town game, which is saved the first time it is opened. A device that cannot open it goes to the app, which knows what to do. */
-async function openTown() {
+async function openTown(request) {
   const key = await within(readKey(), 3000), file = key && (await within(savedList(key), 3000))?.files['town/index.html'];
   try { if (file) return await reply(key, file); } catch { /* It was never saved here, and there is no connection. */ }
-  return Response.redirect(self.registration.scope);
+  return fetch(request); // gate/town/index.html, which goes to the app and keeps what follows the #.
 }
 /** Opens the app from what is saved, at once, and looks for a new release after that. Without a saved copy the password screen opens: it can show how far the download is. */
 async function openApp(request, opened) {
@@ -120,7 +120,7 @@ self.addEventListener('fetch', (event) => {
   const path = decodeURIComponent(url.pathname.slice(new URL(self.registration.scope).pathname.length)) || 'index.html';
   if (event.request.mode !== 'navigate') { event.respondWith(answer(event.request, path)); return; }
   if (path === 'town') { event.respondWith(Response.redirect(`${self.registration.scope}town/`)); return; }
-  if (path === 'town/' || path === 'town/index.html') { event.respondWith(openTown()); return; }
+  if (path === 'town/' || path === 'town/index.html') { event.respondWith(openTown(event.request)); return; }
   event.waitUntil(new Promise((resolve) => { event.respondWith(openApp(event.request, resolve)); }).then(lookForNew).catch(() => {}));
 });
 // The password screen asks for the whole app, and hears how far it is.
