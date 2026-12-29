@@ -93,6 +93,11 @@ async function openTown(request) {
   try { if (file) return await reply(key, file); } catch { /* It was never saved here, and there is no connection. */ }
   return fetch(request); // gate/town/index.html, which goes to the app and keeps what follows the #.
 }
+/** Saves the whole game, so that its voices also work the first time without a connection. */
+async function saveTown() {
+  const key = await readKey(), now = key && await savedList(key);
+  if (now) await saveAll(Object.entries(now.files).filter(([path]) => path.startsWith('town/')).map(([, file]) => file));
+}
 /** Opens the app from what is saved, at once, and looks for a new release after that. Without a saved copy the password screen opens: it can show how far the download is. */
 async function openApp(request, opened) {
   const saved = await within(savedPage().catch(() => undefined), 3000);
@@ -120,7 +125,7 @@ self.addEventListener('fetch', (event) => {
   const path = decodeURIComponent(url.pathname.slice(new URL(self.registration.scope).pathname.length)) || 'index.html';
   if (event.request.mode !== 'navigate') { event.respondWith(answer(event.request, path)); return; }
   if (path === 'town') { event.respondWith(Response.redirect(`${self.registration.scope}town/`)); return; }
-  if (path === 'town/' || path === 'town/index.html') { event.respondWith(openTown(event.request)); return; }
+  if (path === 'town/' || path === 'town/index.html') { event.respondWith(openTown(event.request)); event.waitUntil(saveTown().catch(() => {})); return; }
   event.waitUntil(new Promise((resolve) => { event.respondWith(openApp(event.request, resolve)); }).then(lookForNew).catch(() => {}));
 });
 // The password screen asks for the whole app, and hears how far it is.
