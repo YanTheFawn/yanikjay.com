@@ -1,6 +1,6 @@
 // Opens the encrypted app for a device that has the key, and keeps the encrypted files so it works without a connection.
 // Saved when the app asks for them, not with every release.
-const LATER = /^(audio|signs|voices)\//;
+const LATER = /^(audio|signs|voices|town)\//;
 const SAVED = 'kanji-locked-1', LIST = 'locked/list.bin', LEFTOVERS = 'locked/leftovers', PUBLIC = /\/(sw\.js|gate\.mjs|key\.mjs|lock\.json|manifest\.webmanifest|icon-\d+\.png)$/;
 
 const storeKey = (mode, act) => new Promise((resolve) => {
@@ -87,6 +87,12 @@ async function savedPage() {
   const file = (await savedList(key))?.files['index.html'];
   return file && await (await caches.open(SAVED)).match(address(file.id)) ? {key, page: await reply(key, file)} : undefined;
 }
+/** Opens the town game, which is saved the first time it is opened. A device that cannot open it goes to the app, which knows what to do. */
+async function openTown() {
+  const key = await within(readKey(), 3000), file = key && (await within(savedList(key), 3000))?.files['town/index.html'];
+  try { if (file) return await reply(key, file); } catch { /* It was never saved here, and there is no connection. */ }
+  return Response.redirect(self.registration.scope);
+}
 /** Opens the app from what is saved, at once, and looks for a new release after that. Without a saved copy the password screen opens: it can show how far the download is. */
 async function openApp(request, opened) {
   const saved = await within(savedPage().catch(() => undefined), 3000);
@@ -113,6 +119,8 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET' || !url.href.startsWith(self.registration.scope) || PUBLIC.test(url.pathname)) return;
   const path = decodeURIComponent(url.pathname.slice(new URL(self.registration.scope).pathname.length)) || 'index.html';
   if (event.request.mode !== 'navigate') { event.respondWith(answer(event.request, path)); return; }
+  if (path === 'town') { event.respondWith(Response.redirect(`${self.registration.scope}town/`)); return; }
+  if (path === 'town/' || path === 'town/index.html') { event.respondWith(openTown()); return; }
   event.waitUntil(new Promise((resolve) => { event.respondWith(openApp(event.request, resolve)); }).then(lookForNew).catch(() => {}));
 });
 // The password screen asks for the whole app, and hears how far it is.
