@@ -1,7 +1,7 @@
 {
   "name": "Kanji",
   "short_name": "Kanji",
-  "description": "Learn to read and write your first 111 kanji.",
+  "description": "Learn to read and write 2,136 kanji.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
